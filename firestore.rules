@@ -2,62 +2,62 @@ rules_version = '2';
 
 service cloud.firestore {
   match /databases/{database}/documents {
+
+    // UID fijo de la emprendedora (VITE_OWNER_ID)
+    function ownerUid() {
+      return "ix76OohnUrRRcM41yGvnTz8XM0K3";
+    }
+
     function isSignedIn() {
       return request.auth != null;
     }
 
     function isOwner() {
-      return isSignedIn() &&
-        resource.data.ownerId == request.auth.uid;
+      return isSignedIn() && request.auth.uid == ownerUid();
     }
 
-    /* La emprendedora solo puede leer su propio perfil. */
-    match /users/{uid} {
-      allow read, write: if isSignedIn() &&
-        request.auth.uid == uid;
+    // =========================
+    // USUARIOS
+    // =========================
+    match /users/{userId} {
+      allow read, write: if isSignedIn() && request.auth.uid == userId;
     }
 
-    /*
-     * Los menús son públicos: el cliente necesita leerlos
-     * sin iniciar sesión. Las escrituras sí quedan protegidas.
-     */
+    // =========================
+    // MENÚS
+    // =========================
     match /dailyMenus/{menuId} {
+      // Público: el cliente lee el menú sin iniciar sesión.
       allow read: if true;
 
-      allow create: if isSignedIn() &&
-        request.resource.data.ownerId ==
-          request.auth.uid;
+      allow create: if isOwner() && request.resource.data.ownerId == ownerUid();
 
-      allow update: if isSignedIn() &&
-        resource.data.ownerId == request.auth.uid &&
-        request.resource.data.ownerId ==
-          request.auth.uid;
-
-      allow delete: if isOwner();
+      allow update, delete: if isOwner() && resource.data.ownerId == ownerUid();
     }
 
-    /*
-     * Cualquier cliente puede crear una reserva, pero solo
-     * la emprendedora dueña puede leerla o modificarla.
-     */
+    // =========================
+    // RESERVAS
+    // =========================
     match /bookings/{bookingId} {
-      allow create: if request.resource.data.ownerId is string &&
-        request.resource.data.ownerId.size() > 0;
+      // Cualquier cliente puede crear una reserva para esta emprendedora.
+      allow create: if request.resource.data.ownerId == ownerUid();
 
-      allow read, update, delete: if isOwner();
+      allow read, update, delete: if isOwner() && resource.data.ownerId == ownerUid();
     }
 
-    /* Pedidos: cualquiera puede crear; solo la dueña los gestiona. */
+    // =========================
+    // PEDIDOS
+    // =========================
     match /orders/{orderId} {
-      allow create: if request.resource.data.ownerId is string &&
-        request.resource.data.ownerId.size() > 0 &&
-        request.resource.data.customerName is string &&
-        request.resource.data.customerName.size() > 0 &&
-        request.resource.data.items is list &&
-        request.resource.data.items.size() > 0 &&
-        request.resource.data.status == "nuevo";
+      // Cualquier cliente puede crear un pedido para esta emprendedora.
+      allow create: if request.resource.data.ownerId == ownerUid()
+                    && request.resource.data.customerName is string
+                    && request.resource.data.customerName.size() > 0
+                    && request.resource.data.items is list
+                    && request.resource.data.items.size() > 0
+                    && request.resource.data.status == "nuevo";
 
-      allow read, update, delete: if isOwner();
+      allow read, update, delete: if isOwner() && resource.data.ownerId == ownerUid();
     }
   }
 }

@@ -56,14 +56,18 @@ export default function AdminImages({ ownerId, menuMeta, setMenuMeta, onDirty, o
           <p className="mt-1 text-[11px] text-muted">JPG, JPEG, PNG o WEBP · máx. 5 MB.</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <input
-            type="file"
-            accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"
-            onChange={(e) => setFile(e.target.files?.[0] || null)}
-            className="text-xs"
-            aria-label="Seleccionar imagen"
-          />
-          <button type="button" className="btn btn-outline !py-2 !text-xs" onClick={upload} disabled={uploading || !status.configured}>
+          <label className="inline-flex cursor-pointer items-center gap-2 rounded-md border border-ruby bg-white px-4 py-2 text-xs font-semibold text-ruby transition hover:bg-blush">
+            <FiUpload />
+            <span className="max-w-[180px] truncate">{file ? file.name : 'Seleccionar imagen'}</span>
+            <input
+              type="file"
+              accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"
+              onChange={(e) => setFile(e.target.files?.[0] || null)}
+              className="sr-only"
+              aria-label="Seleccionar imagen"
+            />
+          </label>
+          <button type="button" className="btn btn-primary !py-2 !text-xs" onClick={upload} disabled={uploading || !status.configured}>
             <FiUpload /> {uploading ? 'Subiendo…' : 'Subir imagen'}
           </button>
         </div>

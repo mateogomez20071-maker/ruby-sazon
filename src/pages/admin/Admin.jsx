@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
-import { FiHome, FiCoffee, FiShoppingBag, FiCalendar, FiBarChart2, FiTrash2, FiEdit2, FiPlus, FiLogOut, FiMessageCircle, FiUpload } from 'react-icons/fi'
-import { Arrow, Badge, Photo, Spinner, Toast } from '../../components/ui'
-import { RES_ST, PED_ST, money, fmtDate, waLink } from '../../lib/data'
+import { FiHome, FiCoffee, FiShoppingBag, FiCalendar, FiBarChart2, FiTrash2, FiLogOut, FiMessageCircle, FiUpload } from 'react-icons/fi'
+import { Arrow, Badge, Spinner, Toast } from '../../components/ui'
+import { RES_ST, PED_ST, money, fmtDate, waLinkTo } from '../../lib/data'
 import { logoutUser } from '../../services/auth'
 import {
   getBookings, updateBooking, deleteBooking,
@@ -43,6 +43,7 @@ export default function Admin({ ownerId, sessionUid, onLogout, userName, ownerWa
   const [menuMeta, setMenuMeta] = useState(null)
   const [loading, setLoading] = useState(true)
   const [notice, setNotice] = useState(null)
+  const [ordersError, setOrdersError] = useState('')
 
   function notify(text, kind = 'ok') {
     setNotice({ text, kind })
@@ -57,7 +58,13 @@ export default function Admin({ ownerId, sessionUid, onLogout, userName, ownerWa
 
     const failed = []
     if (rb.status === 'rejected') { console.error('Reservas:', rb.reason); failed.push('reservas') }
-    if (ro.status === 'rejected') { console.error('Pedidos:', ro.reason); failed.push('pedidos') }
+    if (ro.status === 'rejected') {
+      const denied = ro.reason?.code === 'permission-denied'
+      console.error('Pedidos:', ro.reason)
+      setOrdersError(denied
+        ? 'No se pudieron cargar los pedidos. La cuenta activa no coincide con la dueña de los pedidos o faltan reglas de Firestore.'
+        : 'No se pudieron cargar los pedidos. Revisa tu conexión.')
+    } else setOrdersError('')
     if (rm.status === 'rejected') { console.error('Menú:', rm.reason); failed.push('menú') }
 
     setReservas(rb.status === 'fulfilled' ? rb.value : [])
@@ -154,8 +161,8 @@ export default function Admin({ ownerId, sessionUid, onLogout, userName, ownerWa
         </div>}
         {loading ? <div className="card p-10 text-center text-muted">Cargando información…</div> : <>
           {tab === 'inicio' && <Inicio {...{ dishes, reservas, pedidos, setTab }} userName={userName} />}
-          {tab === 'menu' && <MenuCrud {...{ dishes, setDishes, menuMeta, setMenuMeta, ownerId, onNotice: notify }} />}
-          {tab === 'pedidos' && <Pedidos pedidos={pedidos} setEstado={changeOrder} remove={removeOrder} />}
+          {tab === 'menu' && <MenuCrud {...{ menuMeta, setMenuMeta, ownerId, onNotice: notify }} />}
+          {tab === 'pedidos' && <Pedidos pedidos={pedidos} setEstado={changeOrder} remove={removeOrder} error={ordersError} onRetry={load} />}
           {tab === 'reservas' && <Reservas reservas={reservas} setEstado={changeBooking} remove={removeBooking} />}
           {tab === 'metricas' && <Metricas {...{ reservas, pedidos }} />}
         </>}
@@ -191,11 +198,7 @@ function Inicio({ dishes, reservas, pedidos, setTab, userName }) {
   </>
 }
 
-const blank = { name: '', tag: '', desc: '', meta: '', price: '', img: '' }
-function MenuCrud({ dishes, setDishes, menuMeta, setMenuMeta, ownerId, onNotice }) {
-  const [form, setForm] = useState(blank)
-  const [editing, setEditing] = useState(null)
-  const [err, setErr] = useState('')
+function MenuCrud({ menuMeta, setMenuMeta, ownerId, onNotice }) {
   const [dirty, setDirty] = useState(false)
   const [saving, setSaving] = useState(false)
   const [pdfFile, setPdfFile] = useState(null)
@@ -209,21 +212,9 @@ function MenuCrud({ dishes, setDishes, menuMeta, setMenuMeta, ownerId, onNotice 
     setCategoryMeta(menuMeta?.categoryMeta || DEFAULT_CATEGORY_META)
   }, [menuMeta?.id])
 
-  function save(e) {
-    e.preventDefault()
-    if (!form.name.trim() || !(Number(form.price) > 0)) return setErr('Nombre y precio (mayor a 0) son obligatorios.')
-    const data = { ...form, price: Number(form.price) }
-    setDishes((l) => editing ? l.map((d) => (d.id === editing ? { ...d, ...data } : d)) : [...l, { id: Date.now(), active: true, ...data }])
-    setForm(blank); setEditing(null); setErr(''); setDirty(true)
-  }
-
   async function saveAll() {
     setSaving(true)
     try {
-      const items = dishes.map((d) => ({
-        id: d.id, name: d.name, description: d.desc, price: Number(d.price || 0),
-        category: d.tag || d.meta || 'Plato principal', available: d.active, imageUrl: d.img || ''
-      }))
       const saved = await saveOwnerMenu(ownerId, {
         id: menuMeta?.id,
         title: menuMeta?.title || 'Menú del día',
@@ -231,7 +222,8 @@ function MenuCrud({ dishes, setDishes, menuMeta, setMenuMeta, ownerId, onNotice 
         availableUntil: menuMeta?.availableUntil || '15:00',
         pdfUrl: menuMeta?.pdfUrl || '', pdfName: menuMeta?.pdfName || '',
         pdfSource: menuMeta?.pdfSource || '', pdfPublicId: menuMeta?.pdfPublicId || '',
-        images: menuMeta?.images || [], categories: cats, categoryMeta, items
+        images: menuMeta?.images || [], categories: cats, categoryMeta,
+        items: menuMeta?.items || []
       })
       setMenuMeta(saved)
       setDirty(false)
@@ -271,8 +263,6 @@ function MenuCrud({ dishes, setDishes, menuMeta, setMenuMeta, ownerId, onNotice 
     } catch (e) { onNotice(e.message) }
   }
 
-  const inp = (k, label, extra = {}) => <label className="block text-xs font-semibold">{label}<input value={form[k]} onChange={(e) => setForm({ ...form, [k]: e.target.value })} className="input mt-1 font-normal" {...extra} /></label>
-
   return <>
     <Title sub="Activa o desactiva los platos que se muestran hoy en el sitio."
       action={dirty ? <button onClick={saveAll} disabled={saving} className="btn btn-primary !py-2 !text-xs">{saving ? <Spinner /> : null} Guardar menú</button> : <span className="text-[11px] text-muted">Cambios guardados</span>}>
@@ -300,40 +290,19 @@ function MenuCrud({ dishes, setDishes, menuMeta, setMenuMeta, ownerId, onNotice 
           ? <p className="mt-2 text-xs"><a className="font-semibold text-ruby underline" href={menuMeta.pdfUrl} target="_blank" rel="noreferrer">Ver carta actual</a></p>
           : <p className="mt-2 text-[11px] text-muted">Sube el flyer o la carta del día.</p>}
       </div>
-      <input type="file" accept=".pdf,application/pdf" onChange={(e) => setPdfFile(e.target.files?.[0] || null)} className="text-xs" aria-label="Seleccionar PDF" />
-      <button type="button" onClick={upload} disabled={uploading || !cloud.configured} className="btn btn-outline !py-2 !text-xs"><FiUpload /> {uploading ? 'Subiendo…' : menuMeta?.pdfUrl ? 'Reemplazar carta' : 'Subir carta'}</button>
+      <label className="inline-flex cursor-pointer items-center gap-2 rounded-md border border-ruby bg-white px-4 py-2 text-xs font-semibold text-ruby transition hover:bg-blush">
+        <FiUpload />
+        <span className="max-w-[180px] truncate">{pdfFile ? pdfFile.name : 'Seleccionar PDF'}</span>
+        <input
+          type="file"
+          accept=".pdf,application/pdf"
+          onChange={(e) => setPdfFile(e.target.files?.[0] || null)}
+          className="sr-only"
+          aria-label="Seleccionar PDF"
+        />
+      </label>
+      <button type="button" onClick={upload} disabled={uploading || !cloud.configured} className="btn btn-primary !py-2 !text-xs"><FiUpload /> {uploading ? 'Subiendo…' : menuMeta?.pdfUrl ? 'Reemplazar carta' : 'Subir carta'}</button>
       {menuMeta?.pdfUrl && <button type="button" onClick={removePdf} className="btn btn-danger !py-2 !text-xs"><FiTrash2 /> Quitar</button>}
-    </div>
-
-    <form onSubmit={save} className="card grid gap-4 p-5 md:grid-cols-3">
-      {inp('name', 'Nombre del plato *')}{inp('price', 'Precio (COP) *', { type: 'number', min: 1 })}{inp('tag', 'Etiqueta (ej. El favorito de casa)')}
-      {inp('meta', 'Detalle (ej. Pollo · Incluye bebida)')}{inp('img', 'Ruta o URL de imagen')}{inp('desc', 'Descripción')}
-      <div className="flex items-center gap-3 md:col-span-3">
-        <button className="btn btn-primary"><FiPlus /> {editing ? 'Guardar cambios' : 'Agregar plato'}</button>
-        {editing && <button type="button" onClick={() => { setEditing(null); setForm(blank) }} className="btn btn-outline">Cancelar</button>}
-        {err && <p role="alert" className="text-xs text-red-700">{err}</p>}
-      </div>
-    </form>
-
-    <div className="mt-6 grid gap-4 md:grid-cols-3">
-      {dishes.map((d) => (
-        <article key={d.id} className={`card p-3 ${d.active ? '' : 'opacity-60'}`}>
-          <Photo src={d.img} alt={d.name} className="aspect-[16/9] w-full rounded" />
-          <h3 className="mt-3 font-serif text-xl text-ruby">{d.name}</h3>
-          <p className="text-sm font-semibold">{money(d.price)}</p>
-          <div className="mt-3 flex items-center justify-between">
-            <label className="flex cursor-pointer items-center gap-2 text-xs">
-              <input type="checkbox" checked={d.active} onChange={() => { setDishes((l) => l.map((x) => (x.id === d.id ? { ...x, active: !x.active } : x))); setDirty(true) }} className="accent-ruby" />
-              {d.active ? 'Activo' : 'Inactivo'}
-            </label>
-            <div className="flex gap-1">
-              <button aria-label="Editar" onClick={() => { setEditing(d.id); setForm({ name: d.name, tag: d.tag, desc: d.desc, meta: d.meta, price: d.price, img: d.img }); window.scrollTo(0, 0) }} className="rounded p-2 hover:bg-blush"><FiEdit2 /></button>
-              <button aria-label="Eliminar" onClick={() => confirmDel(`"${d.name}"`) && (setDishes((l) => l.filter((x) => x.id !== d.id)), setDirty(true))} className="rounded p-2 text-red-700 hover:bg-rose-50"><FiTrash2 /></button>
-            </div>
-          </div>
-        </article>
-      ))}
-      {dishes.length === 0 && <p className="card p-6 text-center text-muted md:col-span-3">Aún no hay platos. Agrega el primero.</p>}
     </div>
 
     <AdminCategories
@@ -355,18 +324,39 @@ function MenuCrud({ dishes, setDishes, menuMeta, setMenuMeta, ownerId, onNotice 
   </>
 }
 
-function Pedidos({ pedidos, setEstado, remove }) {
+function Pedidos({ pedidos, setEstado, remove, error, onRetry }) {
   return <>
     <Title sub="Pedidos del menú del día enviados por WhatsApp.">Pedidos</Title>
+    {error && <div className="mb-4 space-y-3">
+      <Toast kind="error">{error}</Toast>
+      <div className="card p-4 text-xs text-muted">
+        <p className="font-semibold text-ruby">Cómo solucionarlo</p>
+        <p className="mt-2">1. Abre las reglas de Firestore: <a className="font-semibold text-ruby underline" href="https://console.firebase.google.com/project/sazon-oculta/firestore/rules" target="_blank" rel="noreferrer">consola de Firebase</a>.</p>
+        <p className="mt-1">2. Pega la regla de <code className="rounded bg-cream px-1">match /orders/&#123;orderId&#125;</code> que está en <code className="rounded bg-cream px-1">firestore.rules</code> y publica.</p>
+        <p className="mt-1">3. O ejecuta <code className="rounded bg-cream px-1">firebase deploy --only firestore:rules</code>.</p>
+        {onRetry && <button type="button" onClick={onRetry} className="btn btn-outline mt-3 !py-2 !text-xs">Reintentar carga</button>}
+      </div>
+    </div>}
     <div className="card overflow-x-auto"><table className="w-full text-sm"><thead className="bg-sage"><tr><Th>Cliente</Th><Th>Pedido</Th><Th>Total</Th><Th>Entrega</Th><Th>Estado</Th><Th> </Th></tr></thead>
       <tbody>{pedidos.map((p) => <tr key={p.id} className="border-t border-line">
-        <td className="px-4 py-3 font-semibold">{p.customerName}<span className="block text-[10px] font-normal text-muted">{p.code}</span></td>
+        <td className="px-4 py-3 font-semibold">
+          {p.customerName}
+          <span className="block text-[10px] font-normal text-muted">{p.code}</span>
+          {p.clientPhone && <span className="block text-[10px] font-normal text-muted">{p.clientPhone}</span>}
+        </td>
         <td className="px-4 py-3 text-muted">{p.items?.map((i) => `${i.quantity}× ${i.name}`).join(', ')}<span className="block text-[10px]">{p.paymentMethod}</span></td>
         <td className="px-4 py-3">{money(p.total)}</td>
         <td className="px-4 py-3 text-muted">{p.deliveryTime || '-'}<span className="block text-[10px]">{p.address}</span></td>
         <td className="px-4 py-3"><StatusSelect value={p.status} options={PED_ST} onChange={(estado) => setEstado(p.id, estado)} /></td>
         <td className="whitespace-nowrap px-4 py-3">
-          {p.clientPhone && <a aria-label="Escribir por WhatsApp" href={waLink(`Hola ${p.customerName}, te escribe Ruby Sazón sobre tu pedido ${p.code}.`)} target="_blank" rel="noreferrer" className="mr-3 inline-block text-ruby"><FiMessageCircle /></a>}
+          {p.clientPhone && <a
+            aria-label={`Escribir por WhatsApp a ${p.clientPhone}`}
+            title={`Escribir a ${p.clientPhone}`}
+            href={waLinkTo(p.clientPhone, `Hola ${p.customerName}, te escribe Ruby Sazón sobre tu pedido ${p.code}.`)}
+            target="_blank"
+            rel="noreferrer"
+            className="mr-3 inline-block text-ruby"
+          ><FiMessageCircle /></a>}
           <button aria-label="Eliminar pedido" onClick={() => confirmDel('este pedido') && remove(p.id)} className="text-red-700"><FiTrash2 /></button>
         </td></tr>)}
         {!pedidos.length && <tr><td colSpan={6} className="p-8 text-center text-muted">Aún no hay pedidos.</td></tr>}</tbody></table></div>
@@ -407,9 +397,11 @@ function Metricas({ reservas, pedidos }) {
       <h3 className="font-serif text-xl text-ruby">Reservas por estado</h3>
       <div className="mt-4 space-y-3">{Object.entries(RES_ST).map(([k, v]) => { const n = reservas.filter((r) => norm(r.status) === k).length; return <div key={k} className="text-xs"><div className="mb-1 flex justify-between"><span>{v}</span><span>{n}</span></div><div className="h-2 rounded bg-blush"><div className="h-2 rounded bg-ruby" style={{ width: `${(n / total) * 100}%` }} /></div></div> })}</div>
     </div>
-    <div className="mt-6 rounded-lg bg-sage p-5 text-sm">
-      <h3 className="font-serif text-xl text-ruby">Google Analytics</h3>
-      <p className="mt-2 text-muted">{gaId ? `Conectado con ${gaId}. Consulta visitas, clics a WhatsApp y comportamiento en analytics.google.com.` : 'Para ver visitas y movimiento del sitio, define VITE_GA_ID (ID de medición GA4) en el archivo .env.local.'}</p>
-    </div>
+    {gaId && (
+      <div className="mt-6 rounded-lg bg-sage p-5 text-sm">
+        <h3 className="font-serif text-xl text-ruby">Google Analytics</h3>
+        <p className="mt-2 text-muted">Conectado con {gaId}. Consulta visitas, clics a WhatsApp y comportamiento en analytics.google.com.</p>
+      </div>
+    )}
   </>
 }

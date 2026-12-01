@@ -28,14 +28,33 @@ function normalizeOption(option) {
 
 const isSlug = (value) => typeof value === 'string' && /^[a-z0-9_-]+$/.test(value)
 
-/* Todas las llaves posibles: las tres iniciales + las creadas + las guardadas. */
+/* Todas las llaves posibles, excepto las marcadas como eliminadas. */
 export function categoryKeys(categories, items, meta) {
-  const keys = new Set(DEFAULT_CATEGORY_META.map((c) => c.key))
-  if (Array.isArray(meta)) meta.forEach((c) => c?.key && keys.add(c.key))
-  if (categories && typeof categories === 'object') Object.keys(categories).forEach((k) => keys.add(k))
-  if (Array.isArray(items)) items.forEach((item) => {
-    if (isSlug(item?.category)) keys.add(item.category)
-  })
+  const deleted = new Set(
+    (Array.isArray(meta) ? meta : [])
+      .filter((c) => c?.deleted === true)
+      .map((c) => c.key)
+  )
+
+  const keys = new Set(
+    DEFAULT_CATEGORY_META.map((c) => c.key).filter((k) => !deleted.has(k))
+  )
+
+  if (Array.isArray(meta)) {
+    meta.forEach((c) => {
+      if (c?.key && !deleted.has(c.key)) keys.add(c.key)
+    })
+  }
+  if (categories && typeof categories === 'object') {
+    Object.keys(categories).forEach((k) => {
+      if (!deleted.has(k)) keys.add(k)
+    })
+  }
+  if (Array.isArray(items)) {
+    items.forEach((item) => {
+      if (isSlug(item?.category) && !deleted.has(item.category)) keys.add(item.category)
+    })
+  }
   return [...keys]
 }
 
@@ -47,7 +66,14 @@ export function emptyCategories(categories, items, meta) {
 }
 
 export function isCustomCategory(item, meta) {
-  return categoryKeys(undefined, [item], meta).includes(item?.category)
+  const key = item?.category
+  if (!isSlug(key)) return false
+
+  const allKeys = new Set([
+    ...DEFAULT_CATEGORY_META.map((c) => c.key),
+    ...(Array.isArray(meta) ? meta.map((c) => c?.key).filter(Boolean) : [])
+  ])
+  return allKeys.has(key) || categoryKeys(undefined, [item], meta).includes(key)
 }
 
 export function itemsToCategories(items, meta) {

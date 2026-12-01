@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { FiEdit2, FiPause, FiPlay, FiPlus, FiTrash2 } from 'react-icons/fi'
 import { Modal } from './ui'
-import { getCategoryList, makeId, normalizeCategories, slugify } from '../utils/menu'
+import { DEFAULT_CATEGORY_META, getCategoryList, makeId, normalizeCategories, slugify } from '../utils/menu'
 import { money } from '../lib/data'
 
 const blankOption = () => ({ name: '', description: '', price: '', available: true })
@@ -51,6 +51,26 @@ export default function AdminCategories({ categories, categoryMeta, onChange, on
     })
   }
 
+  function removeCategory(key) {
+    const category = list.find((c) => c.key === key)
+    if (!window.confirm(`¿Eliminar la categoría "${category?.label || key}" y todas sus opciones?`)) return
+
+    const nextMeta = (Array.isArray(categoryMeta) ? categoryMeta : [])
+      .map((c) => c?.key === key ? { ...c, deleted: true } : c)
+
+    if (!nextMeta.some((c) => c?.key === key)) {
+      const base = DEFAULT_CATEGORY_META.find((c) => c.key === key)
+      nextMeta.push({ ...(base || { key, label: key, singular: key, emoji: '🍽️' }), deleted: true })
+    }
+
+    onMetaChange(nextMeta)
+    const nextCats = { ...cats }
+    delete nextCats[key]
+    commit(nextCats)
+    if (currentKey === key) setActive(null)
+    onNotice('Categoría eliminada. Guarda el menú para publicar el cambio.')
+  }
+
   function addCategory() {
     const label = newCategory.label.trim()
     if (!label) return onNotice('Escribe el nombre de la categoría.', 'error')
@@ -79,14 +99,27 @@ export default function AdminCategories({ categories, categoryMeta, onChange, on
 
       <div className="mt-5 flex flex-wrap gap-2">
         {list.map((c) => (
-          <button
+          <div
             key={c.key}
-            type="button"
-            onClick={() => setActive(c.key)}
-            className={`rounded-md px-3 py-2 text-xs font-semibold ${currentKey === c.key ? 'bg-ruby text-white' : 'bg-blush text-ruby'}`}
+            className={`flex items-center gap-1 rounded-md pr-1 ${currentKey === c.key ? 'bg-ruby text-white' : 'bg-blush text-ruby'}`}
           >
-            {c.emoji} {c.label} <span className="ml-1 opacity-70">{(cats[c.key] || []).length}</span>
-          </button>
+            <button
+              type="button"
+              onClick={() => setActive(c.key)}
+              className="px-3 py-2 text-xs font-semibold"
+            >
+              {c.emoji} {c.label} <span className="ml-1 opacity-70">{(cats[c.key] || []).length}</span>
+            </button>
+            <button
+              type="button"
+              aria-label={`Eliminar categoría ${c.label}`}
+              title={`Eliminar ${c.label}`}
+              onClick={() => removeCategory(c.key)}
+              className={`rounded p-1.5 ${currentKey === c.key ? 'hover:bg-white/20' : 'hover:bg-white/60'}`}
+            >
+              <FiTrash2 size={13} />
+            </button>
+          </div>
         ))}
       </div>
 

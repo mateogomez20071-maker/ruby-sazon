@@ -4,6 +4,8 @@ const WA = import.meta.env.VITE_WHATSAPP_NUMBER || '573000000000'
 export const OWNER_ID = import.meta.env.VITE_OWNER_ID || ''
 
 export const waLink = (t = '') => `https://wa.me/${WA}?text=${encodeURIComponent(t)}`
+export const waLinkTo = (phone, t = '') =>
+  `https://wa.me/${String(phone || '').replace(/\D/g, '')}?text=${encodeURIComponent(t)}`
 export const money = (n) => '$ ' + Number(n || 0).toLocaleString('es-CO')
 export const fmtDate = (d) => {
   if (!d) return ''
