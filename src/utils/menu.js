@@ -2,147 +2,131 @@
    UTILIDADES PARA EL MENÚ Y SUS CATEGORÍAS
    ========================================================= */
 
-export const CATEGORY_KEYS = ["arroces", "ensaladas", "proteinas"];
-
 export const CATEGORIES = [
-  {
-    key: "arroces",
-    label: "Arroces",
-    singular: "Arroz",
-    emoji: "🍚",
-    placeholder: "Buscar arroz..."
-  },
-  {
-    key: "ensaladas",
-    label: "Ensaladas",
-    singular: "Ensalada",
-    emoji: "🥗",
-    placeholder: "Buscar ensalada..."
-  },
-  {
-    key: "proteinas",
-    label: "Proteínas",
-    singular: "Proteína",
-    emoji: "🍗",
-    placeholder: "Buscar proteína..."
-  }
-];
+  { key: 'arroces', label: 'Arroces', singular: 'Arroz', emoji: '🍚' },
+  { key: 'ensaladas', label: 'Ensaladas', singular: 'Ensalada', emoji: '🥗' },
+  { key: 'proteinas', label: 'Proteínas', singular: 'Proteína', emoji: '🍗' }
+]
 
-export function emptyCategories() {
-  return {
-    arroces: [],
-    ensaladas: [],
-    proteinas: []
-  };
-}
+export const DEFAULT_CATEGORY_META = CATEGORIES.map(({ key, label, singular, emoji }) => ({ key, label, singular, emoji }))
 
 export function makeId() {
-  if (typeof crypto !== "undefined" && crypto.randomUUID) {
-    return crypto.randomUUID();
-  }
-
-  return `opcion_${Date.now()}_${Math.random()
-    .toString(36)
-    .slice(2, 9)}`;
+  if (typeof crypto !== 'undefined' && crypto.randomUUID) return crypto.randomUUID()
+  return `opcion_${Date.now()}_${Math.random().toString(36).slice(2, 9)}`
 }
 
 function normalizeOption(option) {
-  if (!option) return null;
-
+  if (!option) return null
   return {
     id: option.id || makeId(),
-    name: String(option.name || ""),
-    description: String(option.description || ""),
-    price:
-      option.price === "" ||
-      option.price === null ||
-      option.price === undefined
-        ? ""
-        : Number(option.price),
+    name: String(option.name || ''),
+    description: String(option.description || ''),
+    price: option.price === '' || option.price == null ? '' : Number(option.price),
     available: option.available !== false
-  };
+  }
 }
 
-/* Los productos del editor clásico no son opciones configurables. */
-export function isCustomCategory(item) {
-  return CATEGORY_KEYS.includes(item?.category);
+const isSlug = (value) => typeof value === 'string' && /^[a-z0-9_-]+$/.test(value)
+
+/* Todas las llaves posibles: las tres iniciales + las creadas + las guardadas. */
+export function categoryKeys(categories, items, meta) {
+  const keys = new Set(DEFAULT_CATEGORY_META.map((c) => c.key))
+  if (Array.isArray(meta)) meta.forEach((c) => c?.key && keys.add(c.key))
+  if (categories && typeof categories === 'object') Object.keys(categories).forEach((k) => keys.add(k))
+  if (Array.isArray(items)) items.forEach((item) => {
+    if (isSlug(item?.category)) keys.add(item.category)
+  })
+  return [...keys]
 }
 
-/* Las opciones viven en items con category: arroces | ensaladas | proteinas. */
-export function itemsToCategories(items) {
-  const source = Array.isArray(items) ? items : [];
+export function emptyCategories(categories, items, meta) {
+  return categoryKeys(categories, items, meta).reduce((acc, key) => {
+    acc[key] = []
+    return acc
+  }, {})
+}
 
-  return CATEGORY_KEYS.reduce((result, key) => {
-    result[key] = source
+export function isCustomCategory(item, meta) {
+  return categoryKeys(undefined, [item], meta).includes(item?.category)
+}
+
+export function itemsToCategories(items, meta) {
+  return categoryKeys(undefined, items, meta).reduce((result, key) => {
+    result[key] = (Array.isArray(items) ? items : [])
       .filter((item) => item?.category === key)
       .map(normalizeOption)
-      .filter(Boolean);
-
-    return result;
-  }, {});
+      .filter(Boolean)
+    return result
+  }, {})
 }
 
-export function categoriesToItems(categories) {
-  const source = normalizeCategories(categories);
-
-  return CATEGORY_KEYS.flatMap((key) =>
-    source[key].map((option) => ({
+export function categoriesToItems(categories, meta) {
+  const source = normalizeCategories(categories, undefined, meta)
+  return categoryKeys(categories, undefined, meta).flatMap((key) =>
+    (source[key] || []).map((option) => ({
       id: option.id,
       name: option.name,
       description: option.description,
-      price:
-        option.price === "" || !Number(option.price)
-          ? 0
-          : Number(option.price),
+      price: option.price === '' || !Number(option.price) ? 0 : Number(option.price),
       available: option.available,
       category: key
     }))
-  );
+  )
 }
 
-/*
- * Fuente única: si "items" trae opciones con categoría,
- * se usan esas. Si no, se respeta el mapa "categories"
- * de documentos anteriores.
- */
-export function normalizeCategories(categories, items) {
-  const fromItems = itemsToCategories(items);
-  const source = categories || {};
+/* "items" es la fuente de verdad; el mapa categories se respeta si no hay items. */
+export function normalizeCategories(categories, items, meta) {
+  const fromItems = itemsToCategories(items, meta)
+  const source = categories || {}
 
-  return CATEGORY_KEYS.reduce((result, key) => {
-    const list = fromItems[key].length
+  return categoryKeys(source, items, meta).reduce((result, key) => {
+    result[key] = fromItems[key]?.length
       ? fromItems[key]
       : Array.isArray(source[key])
       ? source[key].map(normalizeOption).filter(Boolean)
-      : [];
+      : []
+    return result
+  }, {})
+}
 
-    result[key] = list;
-    return result;
-  }, {});
+const humanize = (key) => key.charAt(0).toUpperCase() + key.slice(1).replace(/_/g, ' ')
+
+export function getCategoryList(meta, categories, items) {
+  const saved = Array.isArray(meta) ? meta : []
+  return categoryKeys(categories, items, saved).map((key) => {
+    const found = saved.find((c) => c?.key === key)
+    const base = DEFAULT_CATEGORY_META.find((c) => c.key === key)
+    const label = found?.label || base?.label || humanize(key)
+    const emoji = found?.emoji || base?.emoji || '🍽️'
+    const singular = found?.singular || base?.singular || label.replace(/s$/, '')
+    return { key, label, emoji, singular, placeholder: `Buscar ${label.toLowerCase()}...` }
+  })
+}
+
+export function slugify(value) {
+  return String(value || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .trim()
+    .replace(/[^a-z0-9]+/g, '_')
+    .replace(/^_+|_+$/g, '') || `categoria_${Date.now()}`
 }
 
 export function normalizeText(value) {
-  return String(value || "")
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
+  return String(value || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
     .toLowerCase()
-    .trim();
+    .trim()
 }
 
-/* Búsqueda en tiempo real por nombre y también por descripción. */
 export function filterOptions(options, query) {
-  const list = Array.isArray(options) ? options : [];
-  const search = normalizeText(query);
-
-  if (!search) return list;
-
-  return list.filter((option) => {
-    const name = normalizeText(option?.name);
-    const description = normalizeText(option?.description);
-
-    return (
-      name.includes(search) ||
-      description.includes(search)
-    );
-  });
+  const list = Array.isArray(options) ? options : []
+  const search = normalizeText(query)
+  if (!search) return list
+  return list.filter((option) =>
+    normalizeText(option?.name).includes(search) ||
+    normalizeText(option?.description).includes(search)
+  )
 }

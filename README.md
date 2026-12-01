@@ -94,6 +94,16 @@ firebase deploy --only firestore:rules
 
 Coloca las fotos en `public/img/`: `hero.jpg`, `ruby.jpg`, `arroz-pollo.jpg`, `res-salsa.jpg`, `bowl-huerta.jpg`. Si no existen, se muestra un marcador elegante.
 
+Además, la emprendedora puede subir fotos del menú desde el panel (**Imágenes del menú**) con Cloudinary. Se guardan en `images[]` del documento `dailyMenus/{ownerId}` y se muestran en la vista pública.
+
+## Categorías del menú
+
+El panel permite administrar **Arroces**, **Ensaladas** y **Proteínas** con nombre, descripción, precio y disponibilidad. En `/#/menu` el cliente puede buscar, elegir varias opciones por categoría, ver el resumen “Así queda tu menú” y enviar todo por WhatsApp.
+
+## Cloudinary
+
+Si falta `VITE_CLOUDINARY_CLOUD_NAME` o `VITE_CLOUDINARY_UPLOAD_PRESET`, el panel muestra un aviso y desactiva las subidas. En local se leen de `.env.local`; en Netlify deben cargarse en **Site configuration → Environment variables** y hacer un nuevo deploy. Nunca agregar el API Secret.
+
 ## Netlify
 
 Build: `npm run build` · Publish: `dist` · Variables de entorno desde `.env.example`.

@@ -1,0 +1,60 @@
+import { useState } from 'react'
+import { FiImage, FiX } from 'react-icons/fi'
+
+const urlOf = (image) => {
+  if (typeof image === 'string') return image
+  return image?.url || image?.secure_url || image?.src || ''
+}
+
+const nameOf = (image, i) =>
+  typeof image === 'string' ? `Imagen ${i + 1}` : image?.name || `Imagen ${i + 1}`
+
+export default function PublicGallery({ images }) {
+  const [selected, setSelected] = useState(null)
+  const list = (Array.isArray(images) ? images : [])
+    .map((image, i) => ({ url: urlOf(image), name: nameOf(image, i) }))
+    .filter((image) => image.url)
+
+  if (!list.length) return null
+
+  return (
+    <section className="mb-12" aria-label="Imágenes del menú">
+      <div className="mb-4 flex items-center gap-2 text-ruby">
+        <FiImage />
+        <h2 className="font-serif text-2xl">Imágenes del menú</h2>
+      </div>
+      <div className={`grid gap-4 ${list.length === 1 ? 'max-w-xl' : 'md:grid-cols-3'}`}>
+        {list.map((image, i) => (
+          <button
+            key={`${image.url}-${i}`}
+            type="button"
+            onClick={() => setSelected(image)}
+            className="card overflow-hidden text-left transition hover:shadow-lg"
+            aria-label={`Ampliar ${image.name}`}
+          >
+            <img src={image.url} alt={image.name} className="aspect-[4/3] w-full object-cover" />
+          </button>
+        ))}
+      </div>
+
+      {selected && (
+        <div
+          className="fixed inset-0 z-50 grid place-items-center bg-black/85 p-4"
+          onMouseDown={(e) => { if (e.target === e.currentTarget) setSelected(null) }}
+          role="dialog"
+          aria-modal="true"
+          aria-label={selected.name}
+        >
+          <button
+            type="button"
+            onClick={() => setSelected(null)}
+            aria-label="Cerrar"
+            className="absolute right-5 top-5 rounded-full bg-white/10 p-2 text-white hover:bg-white/20"
+          ><FiX size={22} /></button>
+          <img src={selected.url} alt={selected.name} className="max-h-[80vh] max-w-full rounded-lg object-contain" />
+          <p className="mt-3 text-xs text-white/80">{selected.name}</p>
+        </div>
+      )}
+    </section>
+  )
+}

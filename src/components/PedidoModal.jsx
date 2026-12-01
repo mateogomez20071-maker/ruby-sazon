@@ -26,10 +26,10 @@ export default function PedidoModal({ dish, ownerId, onClose, onDone }) {
   const items = [{ id: dish.id, name: dish.name, price: Number(dish.price || 0), quantity }]
   const total = items.reduce((s, i) => s + i.price * i.quantity, 0)
 
-  const message = (f) => [
+  const message = (f, order) => [
     'Hola Ruby, quiero hacer un pedido:',
     '',
-    `Código: ${sent?.code || ''}`,
+    `Código: ${order?.code || sent?.code || ''}`,
     `Nombre: ${f.customerName}`,
     `Dirección: ${f.address}`,
     f.clientPhone ? `Teléfono: ${f.clientPhone}` : '',
@@ -56,7 +56,7 @@ export default function PedidoModal({ dish, ownerId, onClose, onDone }) {
     try {
       const order = await createOrder(ownerId, { ...form, items, total })
       setSent(order)
-      window.open(waLink(message(form)), '_blank', 'noopener,noreferrer')
+      window.open(waLink(message(form, order)), '_blank', 'noopener,noreferrer')
       onDone?.(order)
     } catch (error) {
       console.error(error)

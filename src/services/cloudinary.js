@@ -43,6 +43,22 @@ export function isCloudinaryConfigured(
   return Boolean(CLOUD_NAME && preset);
 }
 
+/* Estado explícito para mostrar un diagnóstico claro en el panel. */
+export function cloudinaryStatus() {
+  const missing = [];
+
+  if (!CLOUD_NAME) missing.push("VITE_CLOUDINARY_CLOUD_NAME");
+  if (!PDF_PRESET) missing.push("VITE_CLOUDINARY_UPLOAD_PRESET");
+
+  return {
+    configured: missing.length === 0,
+    missing,
+    cloudName: CLOUD_NAME,
+    preset: PDF_PRESET,
+    imagePreset: IMAGE_PRESET
+  };
+}
+
 export function canDeleteAssets() {
   return Boolean(DELETE_ENDPOINT);
 }

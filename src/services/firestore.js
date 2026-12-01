@@ -16,11 +16,14 @@ import {
 
 import { db } from "./firebase";
 import {
-  CATEGORY_KEYS,
+  DEFAULT_CATEGORY_META,
   categoriesToItems,
   isCustomCategory,
   normalizeCategories
 } from "../utils/menu";
+
+const LEGACY_CATEGORY_KEYS =
+  DEFAULT_CATEGORY_META.map((category) => category.key);
 
 /*
  * Algunos documentos antiguos guardaron los campos
@@ -42,7 +45,7 @@ export function normalizeStoredMenu(data) {
 
   const base = { ...nested, ...source };
 
-  const legacyCategories = CATEGORY_KEYS.reduce(
+  const legacyCategories = LEGACY_CATEGORY_KEYS.reduce(
     (result, key) => {
       result[key] = source[key];
       return result;
@@ -54,10 +57,11 @@ export function normalizeStoredMenu(data) {
 
   let categories = normalizeCategories(
     base.categories,
-    items
+    items,
+    base.categoryMeta
   );
 
-  CATEGORY_KEYS.forEach((key) => {
+  LEGACY_CATEGORY_KEYS.forEach((key) => {
     if (
       !categories[key].length &&
       Array.isArray(legacyCategories[key])
@@ -70,11 +74,11 @@ export function normalizeStoredMenu(data) {
 
   const finalItems = items.length
     ? items
-    : categoriesToItems(categories);
+    : categoriesToItems(categories, base.categoryMeta);
 
   const result = { ...base };
 
-  CATEGORY_KEYS.forEach((key) => {
+  LEGACY_CATEGORY_KEYS.forEach((key) => {
     delete result[key];
   });
 
@@ -208,22 +212,35 @@ export async function saveOwnerMenu(ownerId, menuData) {
   const menuRef = doc(db, "dailyMenus", menuId);
 
   let recovered = null;
-  const existing = await getDoc(menuRef);
-  if (existing.exists()) {
-    recovered = normalizeStoredMenu(existing.data());
-    if (recovered.ownerId !== ownerId) {
-      throw new Error("No tienes permiso para modificar este menú.");
-    }
-  } else if (menuData?.id && menuData.id !== menuId) {
-    // Migración desde documento antiguo por fecha.
-    const oldRef = doc(db, "dailyMenus", menuData.id);
-    const oldSnap = await getDoc(oldRef);
-    if (oldSnap.exists()) {
-      recovered = normalizeStoredMenu(oldSnap.data());
+
+  /*
+   * Algunas reglas de Firestore no permiten leer un
+   * documento que todavía no existe. Si la lectura falla
+   * por permisos, se continúa con los datos del formulario
+   * para que el guardado pueda crear el documento.
+   */
+  try {
+    const existing = await getDoc(menuRef);
+
+    if (existing.exists()) {
+      recovered = normalizeStoredMenu(existing.data());
       if (recovered.ownerId !== ownerId) {
         throw new Error("No tienes permiso para modificar este menú.");
       }
+    } else if (menuData?.id && menuData.id !== menuId) {
+      const oldRef = doc(db, "dailyMenus", menuData.id);
+      const oldSnap = await getDoc(oldRef);
+      if (oldSnap.exists()) {
+        recovered = normalizeStoredMenu(oldSnap.data());
+        if (recovered.ownerId !== ownerId) {
+          throw new Error("No tienes permiso para modificar este menú.");
+        }
+      }
     }
+  } catch (error) {
+    if (error?.message?.includes("No tienes permiso")) throw error;
+    if (error?.code !== "permission-denied") throw error;
+    console.warn("Lectura previa denegada; se guarda con los datos del formulario.", error);
   }
 
   const items =
@@ -233,14 +250,21 @@ export async function saveOwnerMenu(ownerId, menuData) {
       ? recovered.items
       : [];
 
-  const categories = normalizeCategories(menuData.categories, items);
+  const categoryMeta =
+    Array.isArray(menuData.categoryMeta) && menuData.categoryMeta.length
+      ? menuData.categoryMeta
+      : Array.isArray(recovered?.categoryMeta)
+      ? recovered.categoryMeta
+      : DEFAULT_CATEGORY_META;
+
+  const categories = normalizeCategories(menuData.categories, items, categoryMeta);
   const value = (key, fallback) =>
     menuData[key] !== undefined && menuData[key] !== null && menuData[key] !== ""
       ? menuData[key]
       : recovered?.[key] || fallback;
 
-  const legacyItems = items.filter((item) => !isCustomCategory(item));
-  const customItems = categoriesToItems(categories);
+  const legacyItems = items.filter((item) => !isCustomCategory(item, categoryMeta));
+  const customItems = categoriesToItems(categories, categoryMeta);
 
   const data = {
     ownerId,
@@ -254,6 +278,7 @@ export async function saveOwnerMenu(ownerId, menuData) {
     pdfPublicId: value("pdfPublicId", ""),
     items: [...legacyItems, ...customItems],
     categories,
+    categoryMeta,
     images:
       Array.isArray(menuData.images) && menuData.images.length
         ? menuData.images
@@ -321,19 +346,27 @@ export async function saveMenu(ownerId, menuData) {
       ? recovered.items
       : [];
 
+  const categoryMeta =
+    Array.isArray(menuData.categoryMeta) && menuData.categoryMeta.length
+      ? menuData.categoryMeta
+      : Array.isArray(recovered?.categoryMeta)
+      ? recovered.categoryMeta
+      : DEFAULT_CATEGORY_META;
+
   const categories = normalizeCategories(
     menuData.categories,
-    items
+    items,
+    categoryMeta
   );
 
   const value = (key, fallback) =>
     menuData[key] || recovered?.[key] || fallback;
 
   const legacyItems = items.filter(
-    (item) => !isCustomCategory(item)
+    (item) => !isCustomCategory(item, categoryMeta)
   );
 
-  const customItems = categoriesToItems(categories);
+  const customItems = categoriesToItems(categories, categoryMeta);
 
   /*
    * El PDF nunca se guarda dentro de Firestore,
@@ -354,6 +387,7 @@ export async function saveMenu(ownerId, menuData) {
     pdfPublicId: value("pdfPublicId", ""),
     items: [...legacyItems, ...customItems],
     categories,
+    categoryMeta,
     images:
       Array.isArray(menuData.images) &&
       menuData.images.length

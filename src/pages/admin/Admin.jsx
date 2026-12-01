@@ -8,7 +8,10 @@ import {
   getOrders, updateOrder, deleteOrder,
   getOwnerMenu, saveOwnerMenu, clearMenuPdf
 } from '../../services/firestore'
-import { uploadPdf } from '../../services/cloudinary'
+import { cloudinaryStatus, uploadPdf } from '../../services/cloudinary'
+import { DEFAULT_CATEGORY_META, normalizeCategories } from '../../utils/menu'
+import AdminCategories from '../../components/AdminCategories'
+import AdminImages from '../../components/AdminImages'
 
 const tabs = [
   ['inicio', 'Inicio', FiHome],
@@ -32,41 +35,54 @@ const StatusSelect = ({ value, options, onChange }) => (
   </select>
 )
 
-export default function Admin({ ownerId, onLogout, userName }) {
+export default function Admin({ ownerId, sessionUid, onLogout, userName, ownerWarning }) {
   const [tab, setTab] = useState('inicio')
   const [dishes, setDishes] = useState([])
   const [reservas, setReservas] = useState([])
   const [pedidos, setPedidos] = useState([])
   const [menuMeta, setMenuMeta] = useState(null)
   const [loading, setLoading] = useState(true)
-  const [notice, setNotice] = useState('')
+  const [notice, setNotice] = useState(null)
+
+  function notify(text, kind = 'ok') {
+    setNotice({ text, kind })
+  }
 
   async function load() {
     if (!ownerId) return
     setLoading(true)
-    try {
-      const [b, o, m] = await Promise.all([
-        getBookings(ownerId), getOrders(ownerId), getOwnerMenu(ownerId)
-      ])
-      setReservas(b)
-      setPedidos(o)
-      setMenuMeta(m)
-      setDishes((m?.items || []).map((item, i) => ({
-        id: item.id || `dish-${i}`,
-        name: item.name || '',
-        tag: item.tag || item.category || 'Del día',
-        desc: item.description || item.desc || '',
-        meta: item.meta || item.category || '',
-        price: Number(item.price || 0),
-        img: item.imageUrl || item.img || '',
-        active: item.available !== false && item.active !== false
-      })))
-    } catch (error) {
-      console.error(error)
-      setNotice('No se pudieron cargar los datos. Revisa tu conexión.')
-    } finally {
-      setLoading(false)
+    const [rb, ro, rm] = await Promise.allSettled([
+      getBookings(ownerId), getOrders(ownerId), getOwnerMenu(ownerId)
+    ])
+
+    const failed = []
+    if (rb.status === 'rejected') { console.error('Reservas:', rb.reason); failed.push('reservas') }
+    if (ro.status === 'rejected') { console.error('Pedidos:', ro.reason); failed.push('pedidos') }
+    if (rm.status === 'rejected') { console.error('Menú:', rm.reason); failed.push('menú') }
+
+    setReservas(rb.status === 'fulfilled' ? rb.value : [])
+    setPedidos(ro.status === 'fulfilled' ? ro.value : [])
+    const menu = rm.status === 'fulfilled' ? rm.value : null
+    setMenuMeta(menu)
+    setDishes((menu?.items || []).map((item, i) => ({
+      id: item.id || `dish-${i}`,
+      name: item.name || '',
+      tag: item.tag || item.category || 'Del día',
+      desc: item.description || item.desc || '',
+      meta: item.meta || item.category || '',
+      price: Number(item.price || 0),
+      img: item.imageUrl || item.img || '',
+      active: item.available !== false && item.active !== false
+    })))
+
+    if (failed.length) {
+      const denied = [rb, ro, rm].some((r) => r.status === 'rejected' && r.reason?.code === 'permission-denied')
+      notify(
+        `No se pudieron cargar: ${failed.join(', ')}. ${denied ? 'Revisa las reglas de Firestore.' : 'Revisa tu conexión.'}`,
+        'error'
+      )
     }
+    setLoading(false)
   }
 
   useEffect(() => { load() }, [ownerId])
@@ -77,42 +93,47 @@ export default function Admin({ ownerId, onLogout, userName }) {
   }
 
   async function changeBooking(id, estado) {
+    const status = typeof estado === 'object' ? (estado.estado || estado.status) : estado
     try {
-      await updateBooking(ownerId, id, { status: estado })
-      setReservas((l) => l.map((r) => r.id === id ? { ...r, status: estado } : r))
-      setNotice('Estado de la reserva actualizado.')
-    } catch (e) { setNotice(e.message) }
+      await updateBooking(ownerId, id, { status })
+      setReservas((l) => l.map((r) => r.id === id ? { ...r, status } : r))
+      notify('Estado de la reserva actualizado.')
+    } catch (e) { notify(e.message, 'error') }
   }
 
   async function removeBooking(id) {
     try {
       await deleteBooking(ownerId, id)
       setReservas((l) => l.filter((r) => r.id !== id))
-      setNotice('Reserva eliminada.')
-    } catch (e) { setNotice(e.message) }
+      notify('Reserva eliminada.')
+    } catch (e) { notify(e.message, 'error') }
   }
 
   async function changeOrder(id, estado) {
     try {
       await updateOrder(ownerId, id, { status: estado })
       setPedidos((l) => l.map((p) => p.id === id ? { ...p, status: estado } : p))
-      setNotice('Estado del pedido actualizado.')
-    } catch (e) { setNotice(e.message) }
+      notify('Estado del pedido actualizado.')
+    } catch (e) { notify(e.message, 'error') }
   }
 
   async function removeOrder(id) {
     try {
       await deleteOrder(ownerId, id)
       setPedidos((l) => l.filter((p) => p.id !== id))
-      setNotice('Pedido eliminado.')
-    } catch (e) { setNotice(e.message) }
+      notify('Pedido eliminado.')
+    } catch (e) { notify(e.message, 'error') }
   }
 
   return (
     <div className="min-h-screen">
       <header className="bg-ruby text-white">
         <div className="mx-auto flex max-w-6xl items-center justify-between px-5 py-4">
-          <div className="leading-none"><p className="font-serif text-2xl">Ruby Sazón</p><p className="mt-1 text-[9px] uppercase tracking-[.2em]">Administración</p></div>
+          <div className="leading-none">
+            <p className="font-serif text-2xl">Ruby Sazón</p>
+            <p className="mt-1 text-[9px] uppercase tracking-[.2em]">Administración</p>
+            <p className="mt-1 text-[9px] text-white/70">Owner: {ownerId?.slice(0, 12)}… · Sesión: {sessionUid?.slice(0, 12)}…</p>
+          </div>
           <div className="flex gap-2">
             <a href="#/" className="rounded border border-white/60 px-3 py-1.5 text-xs hover:bg-white/10"><span className="inline-flex items-center gap-1">Ver sitio <Arrow /></span></a>
             <button onClick={logout} className="inline-flex items-center gap-1 rounded border border-white/60 px-3 py-1.5 text-xs hover:bg-white/10"><FiLogOut /> Salir</button>
@@ -126,10 +147,14 @@ export default function Admin({ ownerId, onLogout, userName }) {
       </header>
 
       <main className="mx-auto max-w-6xl px-5 py-10">
-        {notice && <div className="mb-5" role="status"><Toast>{notice}</Toast></div>}
+        {ownerWarning && <div className="mb-5"><Toast kind="error">{ownerWarning}</Toast></div>}
+        {notice && <div className="mb-5 flex flex-wrap items-center gap-3" role="status">
+          <div className="flex-1"><Toast kind={notice.kind}>{notice.text}</Toast></div>
+          <button type="button" onClick={() => { setNotice(null); load() }} className="btn btn-outline !py-2 !text-xs">Reintentar</button>
+        </div>}
         {loading ? <div className="card p-10 text-center text-muted">Cargando información…</div> : <>
           {tab === 'inicio' && <Inicio {...{ dishes, reservas, pedidos, setTab }} userName={userName} />}
-          {tab === 'menu' && <MenuCrud {...{ dishes, setDishes, menuMeta, setMenuMeta, ownerId, onNotice: setNotice }} />}
+          {tab === 'menu' && <MenuCrud {...{ dishes, setDishes, menuMeta, setMenuMeta, ownerId, onNotice: notify }} />}
           {tab === 'pedidos' && <Pedidos pedidos={pedidos} setEstado={changeOrder} remove={removeOrder} />}
           {tab === 'reservas' && <Reservas reservas={reservas} setEstado={changeBooking} remove={removeBooking} />}
           {tab === 'metricas' && <Metricas {...{ reservas, pedidos }} />}
@@ -175,6 +200,14 @@ function MenuCrud({ dishes, setDishes, menuMeta, setMenuMeta, ownerId, onNotice 
   const [saving, setSaving] = useState(false)
   const [pdfFile, setPdfFile] = useState(null)
   const [uploading, setUploading] = useState(false)
+  const [cats, setCats] = useState(() => normalizeCategories(menuMeta?.categories, menuMeta?.items, menuMeta?.categoryMeta))
+  const [categoryMeta, setCategoryMeta] = useState(() => menuMeta?.categoryMeta || DEFAULT_CATEGORY_META)
+  const cloud = cloudinaryStatus()
+
+  useEffect(() => {
+    setCats(normalizeCategories(menuMeta?.categories, menuMeta?.items, menuMeta?.categoryMeta))
+    setCategoryMeta(menuMeta?.categoryMeta || DEFAULT_CATEGORY_META)
+  }, [menuMeta?.id])
 
   function save(e) {
     e.preventDefault()
@@ -198,13 +231,16 @@ function MenuCrud({ dishes, setDishes, menuMeta, setMenuMeta, ownerId, onNotice 
         availableUntil: menuMeta?.availableUntil || '15:00',
         pdfUrl: menuMeta?.pdfUrl || '', pdfName: menuMeta?.pdfName || '',
         pdfSource: menuMeta?.pdfSource || '', pdfPublicId: menuMeta?.pdfPublicId || '',
-        images: menuMeta?.images || [], categories: menuMeta?.categories, items
+        images: menuMeta?.images || [], categories: cats, categoryMeta, items
       })
       setMenuMeta(saved)
       setDirty(false)
       onNotice('Menú guardado correctamente.')
     } catch (e) {
-      onNotice(e?.message || 'No se pudo guardar el menú.')
+      const msg = e?.code === 'permission-denied' || /permission/i.test(e?.message || '')
+        ? 'Firestore rechazó el guardado. Revisa las reglas y que la sesión coincida con VITE_OWNER_ID.'
+        : e?.message || 'No se pudo guardar el menú.'
+      onNotice(msg, 'error')
     } finally {
       setSaving(false)
     }
@@ -245,6 +281,18 @@ function MenuCrud({ dishes, setDishes, menuMeta, setMenuMeta, ownerId, onNotice 
 
     {dirty && <div className="mb-4"><Toast>Tienes cambios sin guardar. Presiona «Guardar menú» para publicarlos.</Toast></div>}
 
+    {cloud.configured ? (
+      <p className="mb-4 rounded-md bg-sage px-4 py-2 text-[11px] text-green-900">
+        Cloudinary conectado · <strong>{cloud.cloudName}</strong> · preset <strong>{cloud.preset}</strong>
+      </p>
+    ) : (
+      <div className="mb-4">
+        <Toast kind="error">
+          Cloudinary no está configurado. Agrega {cloud.missing.join(' y ')} en .env.local y en Netlify, y reinicia el servidor.
+        </Toast>
+      </div>
+    )}
+
     <div className="card mb-6 flex flex-wrap items-end gap-3 p-5">
       <div className="flex-1 min-w-[220px]">
         <p className="eyebrow !text-[9px]">Carta en PDF (opcional)</p>
@@ -253,7 +301,7 @@ function MenuCrud({ dishes, setDishes, menuMeta, setMenuMeta, ownerId, onNotice 
           : <p className="mt-2 text-[11px] text-muted">Sube el flyer o la carta del día.</p>}
       </div>
       <input type="file" accept=".pdf,application/pdf" onChange={(e) => setPdfFile(e.target.files?.[0] || null)} className="text-xs" aria-label="Seleccionar PDF" />
-      <button type="button" onClick={upload} disabled={uploading} className="btn btn-outline !py-2 !text-xs"><FiUpload /> {uploading ? 'Subiendo…' : 'Subir carta'}</button>
+      <button type="button" onClick={upload} disabled={uploading || !cloud.configured} className="btn btn-outline !py-2 !text-xs"><FiUpload /> {uploading ? 'Subiendo…' : menuMeta?.pdfUrl ? 'Reemplazar carta' : 'Subir carta'}</button>
       {menuMeta?.pdfUrl && <button type="button" onClick={removePdf} className="btn btn-danger !py-2 !text-xs"><FiTrash2 /> Quitar</button>}
     </div>
 
@@ -287,6 +335,23 @@ function MenuCrud({ dishes, setDishes, menuMeta, setMenuMeta, ownerId, onNotice 
       ))}
       {dishes.length === 0 && <p className="card p-6 text-center text-muted md:col-span-3">Aún no hay platos. Agrega el primero.</p>}
     </div>
+
+    <AdminCategories
+      categories={cats}
+      categoryMeta={categoryMeta}
+      onChange={setCats}
+      onMetaChange={setCategoryMeta}
+      onDirty={() => setDirty(true)}
+      onNotice={onNotice}
+    />
+
+    <AdminImages
+      ownerId={ownerId}
+      menuMeta={menuMeta}
+      setMenuMeta={setMenuMeta}
+      onDirty={() => setDirty(true)}
+      onNotice={onNotice}
+    />
   </>
 }
 
@@ -316,7 +381,7 @@ function Reservas({ reservas, setEstado, remove }) {
       <tbody>{reservas.map((r) => {
         const estado = norm(r.status)
         return <tr key={r.id} className="border-t border-line"><td className="px-4 py-3 font-semibold">{r.clientName}</td><td className="px-4 py-3 text-muted">{r.service}</td><td className="px-4 py-3 text-muted">{fmtDate(r.date)} · {r.people || ''}</td><td className="px-4 py-3 text-muted">{r.place}</td>
-          <td className="px-4 py-3"><div className="flex items-center gap-2"><Badge tone={estado}>{RES_ST[estado] || 'Pendiente'}</Badge><StatusSelect value={estado} options={RES_ST} onChange={(v) => setEstado(r.id, { estado: v })} /></div></td>
+          <td className="px-4 py-3"><div className="flex items-center gap-2"><Badge tone={estado}>{RES_ST[estado] || 'Pendiente'}</Badge><StatusSelect value={estado} options={RES_ST} onChange={(v) => setEstado(r.id, v)} /></div></td>
           <td className="whitespace-nowrap px-4 py-3"><a aria-label="Escribir por WhatsApp" href={`https://wa.me/${String(r.clientPhone || '').replace(/\D/g, '')}?text=${encodeURIComponent(`Hola ${r.clientName}, te escribe Ruby Sazón sobre tu solicitud.`)}`} target="_blank" rel="noreferrer" className="mr-3 inline-block text-ruby"><FiMessageCircle /></a>
             <button aria-label="Eliminar reserva" onClick={() => confirmDel('esta reserva') && remove(r.id)} className="text-red-700"><FiTrash2 /></button></td></tr>
       })}

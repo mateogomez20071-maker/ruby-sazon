@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { useRoute, go } from './lib/data'
+import { useRoute, go, OWNER_ID } from './lib/data'
 import { Header, Footer } from './components/ui'
 import { observeAuth, getUserData } from './services/auth'
 import Home from './pages/Home'
@@ -43,7 +43,11 @@ export default function App() {
   }
 
   if (isAdmin && user) {
-    return <Admin ownerId={user.uid} userName={userData?.name || user.email} onLogout={() => go('/')} />
+    const ownerId = OWNER_ID || user.uid
+    const ownerWarning = OWNER_ID && user.uid !== OWNER_ID
+      ? 'La cuenta iniciada no coincide con VITE_OWNER_ID. Los cambios podrían no guardarse ni verse en el sitio público.'
+      : ''
+    return <Admin ownerId={ownerId} sessionUid={user.uid} userName={userData?.name || user.email} onLogout={() => go('/')} ownerWarning={ownerWarning} />
   }
 
   const page = {
