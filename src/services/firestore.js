@@ -182,6 +182,91 @@ export async function getMenu(ownerId, date) {
   };
 }
 
+export async function getOwnerMenu(ownerId) {
+  if (!ownerId) throw new Error("No se recibió el ownerId.");
+
+  // Nuevo modelo: un solo documento por emprendedora.
+  const currentRef = doc(db, "dailyMenus", ownerId);
+  const currentSnap = await getDoc(currentRef);
+  if (currentSnap.exists()) {
+    const data = normalizeStoredMenu(currentSnap.data());
+    if (data.ownerId === ownerId) {
+      return { id: currentSnap.id, ...data };
+    }
+  }
+
+  // Compatibilidad: tomar el menú más reciente del modelo anterior por fecha.
+  const menus = await getMenus(ownerId);
+  const dates = Object.keys(menus).sort().reverse();
+  if (dates.length === 0) return null;
+  return menus[dates[0]];
+}
+
+export async function saveOwnerMenu(ownerId, menuData) {
+  if (!ownerId) throw new Error("No se recibió el ownerId.");
+  const menuId = ownerId;
+  const menuRef = doc(db, "dailyMenus", menuId);
+
+  let recovered = null;
+  const existing = await getDoc(menuRef);
+  if (existing.exists()) {
+    recovered = normalizeStoredMenu(existing.data());
+    if (recovered.ownerId !== ownerId) {
+      throw new Error("No tienes permiso para modificar este menú.");
+    }
+  } else if (menuData?.id && menuData.id !== menuId) {
+    // Migración desde documento antiguo por fecha.
+    const oldRef = doc(db, "dailyMenus", menuData.id);
+    const oldSnap = await getDoc(oldRef);
+    if (oldSnap.exists()) {
+      recovered = normalizeStoredMenu(oldSnap.data());
+      if (recovered.ownerId !== ownerId) {
+        throw new Error("No tienes permiso para modificar este menú.");
+      }
+    }
+  }
+
+  const items =
+    Array.isArray(menuData.items) && menuData.items.length
+      ? menuData.items
+      : Array.isArray(recovered?.items)
+      ? recovered.items
+      : [];
+
+  const categories = normalizeCategories(menuData.categories, items);
+  const value = (key, fallback) =>
+    menuData[key] !== undefined && menuData[key] !== null && menuData[key] !== ""
+      ? menuData[key]
+      : recovered?.[key] || fallback;
+
+  const legacyItems = items.filter((item) => !isCustomCategory(item));
+  const customItems = categoriesToItems(categories);
+
+  const data = {
+    ownerId,
+    date: menuData.date || recovered?.date || new Date().toISOString().slice(0, 10),
+    title: value("title", "Menú del día"),
+    subtitle: value("subtitle", ""),
+    availableUntil: value("availableUntil", "15:00"),
+    pdfUrl: value("pdfUrl", ""),
+    pdfName: value("pdfName", ""),
+    pdfSource: value("pdfSource", ""),
+    pdfPublicId: value("pdfPublicId", ""),
+    items: [...legacyItems, ...customItems],
+    categories,
+    images:
+      Array.isArray(menuData.images) && menuData.images.length
+        ? menuData.images
+        : Array.isArray(recovered?.images)
+        ? recovered.images
+        : [],
+    ...(recovered?.createdAt ? { createdAt: recovered.createdAt } : { createdAt: serverTimestamp() }),
+    updatedAt: serverTimestamp()
+  };
+
+  await setDoc(menuRef, data);
+  return { id: menuId, ...data };
+}
 export async function saveMenu(ownerId, menuData) {
   if (!ownerId) {
     throw new Error("No se recibió el ownerId.");
@@ -465,19 +550,23 @@ export async function createBooking(
     throw new Error("No se recibió el ownerId.");
   }
 
-  if (!bookingData?.clientName) {
+  const name = bookingData?.clientName || bookingData?.nombre;
+  const date = bookingData?.date || bookingData?.fecha;
+  const time = bookingData?.time || bookingData?.hora;
+
+  if (!name) {
     throw new Error(
       "La reserva necesita el nombre del cliente."
     );
   }
 
-  if (!bookingData?.date) {
+  if (!date) {
     throw new Error(
       "La reserva necesita una fecha."
     );
   }
 
-  if (!bookingData?.time) {
+  if (!time) {
     throw new Error(
       "La reserva necesita una hora."
     );
@@ -485,11 +574,15 @@ export async function createBooking(
 
   const data = {
     ownerId,
-    clientName: bookingData.clientName,
-    clientPhone: bookingData.clientPhone || "",
-    date: bookingData.date,
-    time: bookingData.time,
-    note: bookingData.note || "",
+    clientName: bookingData.clientName || bookingData.nombre || "",
+    clientPhone: bookingData.clientPhone || bookingData.whatsapp || "",
+    email: bookingData.email || bookingData.correo || "",
+    service: bookingData.service || bookingData.servicio || "Cocina para eventos",
+    date: bookingData.date || bookingData.fecha,
+    time: bookingData.time || bookingData.hora || "",
+    people: bookingData.people || bookingData.personas || "",
+    place: bookingData.place || bookingData.lugar || "",
+    note: bookingData.note || bookingData.idea || "",
     status: bookingData.status || "pendiente",
     createdAt: serverTimestamp(),
     updatedAt: serverTimestamp()
@@ -582,4 +675,71 @@ export async function deleteBooking(
   }
 
   await deleteDoc(bookingRef);
+}
+/* =========================
+   PEDIDOS (US-06 / US-07)
+========================= */
+
+export async function getOrders(ownerId) {
+  if (!ownerId) throw new Error("No se recibió el ownerId.");
+  const q = query(collection(db, "orders"), where("ownerId", "==", ownerId));
+  const snapshot = await getDocs(q);
+  return snapshot.docs
+    .map((d) => ({ id: d.id, ...d.data() }))
+    .sort((a, b) => {
+      const aTime = a.createdAt?.toMillis?.() || a.createdAt || 0;
+      const bTime = b.createdAt?.toMillis?.() || b.createdAt || 0;
+      return bTime - aTime;
+    });
+}
+
+export async function createOrder(ownerId, orderData) {
+  if (!ownerId) throw new Error("No se recibió el ownerId.");
+  if (!orderData?.customerName?.trim()) throw new Error("Escribe tu nombre.");
+  if (!Array.isArray(orderData.items) || orderData.items.length === 0) {
+    throw new Error("Elige al menos un plato.");
+  }
+
+  const data = {
+    ownerId,
+    code: `P-${Date.now().toString().slice(-6)}`,
+    customerName: orderData.customerName.trim(),
+    address: orderData.address || "",
+    clientPhone: orderData.clientPhone || "",
+    items: orderData.items.map((item) => ({
+      id: item.id,
+      name: item.name,
+      price: Number(item.price || 0),
+      quantity: Number(item.quantity || 1)
+    })),
+    total: Number(orderData.total || 0),
+    deliveryTime: orderData.deliveryTime || "",
+    note: orderData.note || "",
+    paymentMethod: orderData.paymentMethod || "Efectivo",
+    status: "nuevo",
+    createdAt: serverTimestamp(),
+    updatedAt: serverTimestamp()
+  };
+
+  const ref = await addDoc(collection(db, "orders"), data);
+  return { id: ref.id, ...data };
+}
+
+export async function updateOrder(ownerId, orderId, changes) {
+  if (!ownerId || !orderId) throw new Error("Se necesita ownerId y orderId.");
+  const ref = doc(db, "orders", orderId);
+  const snap = await getDoc(ref);
+  if (!snap.exists()) throw new Error("El pedido no existe.");
+  if (snap.data().ownerId !== ownerId) throw new Error("No tienes permiso para modificar este pedido.");
+  await updateDoc(ref, { ...changes, updatedAt: serverTimestamp() });
+  return { id: orderId, ...snap.data(), ...changes };
+}
+
+export async function deleteOrder(ownerId, orderId) {
+  if (!ownerId || !orderId) throw new Error("Se necesita ownerId y orderId.");
+  const ref = doc(db, "orders", orderId);
+  const snap = await getDoc(ref);
+  if (!snap.exists()) return;
+  if (snap.data().ownerId !== ownerId) throw new Error("No tienes permiso para eliminar este pedido.");
+  await deleteDoc(ref);
 }

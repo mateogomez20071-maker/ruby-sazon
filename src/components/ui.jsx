@@ -1,0 +1,100 @@
+import { useState } from 'react'
+import { FiArrowUpRight, FiMenu, FiX, FiImage } from 'react-icons/fi'
+import { waLink } from '../lib/data'
+
+export const Arrow = () => <FiArrowUpRight aria-hidden className="shrink-0" />
+
+export function Photo({ src, alt, className = '' }) {
+  const [ok, setOk] = useState(true)
+  return ok
+    ? <img src={src} alt={alt} loading="lazy" onError={() => setOk(false)} className={'object-cover ' + className} />
+    : <div role="img" aria-label={alt} className={'grid place-items-center bg-blush text-ruby/40 ' + className}><FiImage size={36} /></div>
+}
+
+function NavItems({ route, onClick }) {
+  const cls = (p) => `py-1 text-sm border-b-2 ${route === p ? 'border-ruby font-semibold text-ruby' : 'border-transparent hover:text-ruby'}`
+  return <>
+    {[['Inicio', '/'], ['Menú del día', '/menu'], ['Reservas', '/reservas']].map(([t, p]) =>
+      <a key={p} href={'#' + p} onClick={onClick} className={cls(p)}>{t}</a>)}
+    {/* Contacto: palabra interactiva que redirige al WhatsApp corporativo */}
+    <a href={waLink('Hola Ruby, quiero más información.')} target="_blank" rel="noreferrer" className={cls('x')}>Contacto</a>
+    <a href="#/admin" onClick={onClick} className="btn btn-outline !py-2 !text-[13px]">Panel admin</a>
+  </>
+}
+
+export function Header({ route }) {
+  const [open, setOpen] = useState(false)
+  return (
+    <header className="sticky top-0 z-30 border-b border-line bg-cream/95 backdrop-blur">
+      <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-5">
+        <a href="#/" className="leading-none">
+          <span className="block font-serif text-2xl text-ruby">Ruby Sazón</span>
+          <span className="text-[9px] uppercase tracking-[.2em] text-muted">Cocina con alma</span>
+        </a>
+        <nav className="hidden items-center gap-7 md:flex"><NavItems route={route} /></nav>
+        <button className="md:hidden" aria-label="Menú" aria-expanded={open} onClick={() => setOpen(!open)}>
+          {open ? <FiX size={24} /> : <FiMenu size={24} />}
+        </button>
+      </div>
+      {open && <nav className="flex flex-col items-start gap-4 border-t border-line px-5 py-5 md:hidden"><NavItems route={route} onClick={() => setOpen(false)} /></nav>}
+    </header>
+  )
+}
+
+export function Footer() {
+  return (
+    <footer className="bg-ruby text-white">
+      <div className="mx-auto grid max-w-6xl gap-8 px-5 py-14 md:grid-cols-2">
+        <div>
+          <p className="font-serif text-3xl">Ruby Sazón</p>
+          <p className="mt-1 text-xs text-white/80">Raíces criollas. Momentos para compartir.</p>
+        </div>
+        <div className="flex flex-col gap-2 text-sm md:items-end">
+          <p className="text-[10px] font-semibold uppercase tracking-[.18em]">Hecho con cariño</p>
+          <a href="#/menu" className="text-white/85 hover:text-white">Ver el menú del día</a>
+          <a href="#/reservas" className="text-white/85 hover:text-white">Planea tu evento</a>
+          <a href={waLink('Hola Ruby, quiero conversar.')} target="_blank" rel="noreferrer" className="text-white/85 hover:text-white">Conversemos</a>
+        </div>
+      </div>
+      <p className="mx-auto max-w-6xl border-t border-white/20 px-5 py-5 text-[11px] text-white/80">© 2026 Ruby Sazón. Cocina criolla &amp; eventos.</p>
+    </footer>
+  )
+}
+
+export function Field({ id, label, req, error, children }) {
+  return (
+    <div>
+      <label htmlFor={id} className="mb-1.5 block text-xs font-semibold">{label}{req && ' *'}</label>
+      {children}
+      {error && <p id={id + '-e'} role="alert" className="mt-1 text-xs text-red-700">{error}</p>}
+    </div>
+  )
+}
+
+export function Badge({ tone, children }) {
+  const t = { pendiente: 'bg-amber-100 text-amber-900', nuevo: 'bg-amber-100 text-amber-900', aceptada: 'bg-sage text-green-900', entregado: 'bg-sage text-green-900', cancelada: 'bg-rose-100 text-rose-900', cancelado: 'bg-rose-100 text-rose-900' }
+  return <span className={`inline-block rounded-full px-3 py-1 text-[11px] font-semibold ${t[tone] || 'bg-blush'}`}>{children}</span>
+}
+
+export function Modal({ title, children, onClose }) {
+  return (
+    <div className="fixed inset-0 z-50 grid place-items-center bg-black/50 p-4" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose() }}>
+      <div className="card max-h-[90vh] w-full max-w-lg overflow-auto p-6 md:p-7" role="dialog" aria-modal="true" aria-label={title}>
+        <div className="mb-4 flex items-start justify-between gap-4">
+          <h2 className="font-serif text-2xl text-ruby">{title}</h2>
+          <button type="button" onClick={onClose} aria-label="Cerrar" className="rounded p-1 text-muted hover:bg-blush"><FiX /></button>
+        </div>
+        {children}
+      </div>
+    </div>
+  )
+}
+
+export function Toast({ kind = 'ok', children }) {
+  const tones = { ok: 'bg-sage text-green-900', error: 'bg-rose-100 text-rose-900' }
+  return <div role="status" className={`rounded-md px-4 py-3 text-xs font-semibold ${tones[kind] || tones.ok}`}>{children}</div>
+}
+
+export function Spinner() {
+  return <span className="inline-block h-4 w-4 animate-spin rounded-full border-2 border-white/40 border-t-white" aria-hidden="true" />
+}

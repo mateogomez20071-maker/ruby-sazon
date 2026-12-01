@@ -52,6 +52,6 @@ export async function getUserData(uid) {
   return userSnap.data();
 }
 
-export function observeAuth(callback) {
-  return onAuthStateChanged(auth, callback);
+export function observeAuth(callback, onError) {
+  return onAuthStateChanged(auth, callback, onError);
 }

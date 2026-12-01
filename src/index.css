@@ -1,16 +1,32 @@
-@import url("https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Playfair+Display:wght@600;700&display=swap");
 @import "tailwindcss";
 
-:root {
-  font-family: "DM Sans", system-ui, sans-serif;
-  color: #29251f;
-  background: #fbfaf7;
-  font-synthesis: none;
-  text-rendering: optimizeLegibility;
+@theme {
+  --font-sans: 'DM Sans', system-ui, sans-serif;
+  --font-serif: 'Playfair Display', Georgia, serif;
+  --color-ruby: #722b3b;
+  --color-ruby-dark: #5a212e;
+  --color-cream: #faf6ef;
+  --color-sage: #e6e9d8;
+  --color-blush: #f1e5dd;
+  --color-ink: #2b2023;
+  --color-muted: #6f6468;
+  --color-line: #e8e0d6;
 }
-* { box-sizing: border-box; }
-html { scroll-behavior: smooth; }
-body { margin: 0; min-width: 320px; background: #fbfaf7; }
-button, input, textarea, select { font: inherit; }
-button { cursor: pointer; }
-.font-display { font-family: "Playfair Display", Georgia, serif; }
+
+@layer base {
+  html { scroll-behavior: smooth; }
+  body { @apply bg-cream font-sans text-ink antialiased; }
+  button, input, textarea, select { font: inherit; }
+}
+
+@layer components {
+  .btn { @apply inline-flex cursor-pointer items-center justify-center gap-2 rounded-md px-5 py-2.5 text-sm font-medium transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ruby disabled:opacity-60; }
+  .btn-primary { @apply bg-ruby text-white hover:bg-ruby-dark; }
+  .btn-outline { @apply border border-ruby bg-transparent text-ruby hover:bg-ruby hover:text-white; }
+  .btn-danger { @apply border border-rose-300 text-red-700 hover:bg-rose-50; }
+  .eyebrow { @apply text-[10px] font-semibold uppercase tracking-[.18em] text-ruby; }
+  .input { @apply w-full rounded-md border border-line bg-cream px-3.5 py-2.5 text-sm placeholder:text-muted/70 focus:border-ruby focus:outline-none focus:ring-2 focus:ring-ruby/20; }
+  .card { @apply rounded-lg border border-line bg-white; }
+  .h1 { @apply font-serif text-4xl leading-[1.1] text-ruby md:text-6xl; }
+  .h2 { @apply font-serif text-3xl text-ruby md:text-4xl; }
+}

@@ -556,9 +556,9 @@ export default function AdminMenuExtras({
         )}
 
         <div className="upload-grid">
-          <div className="upload-block">
+          <div className="upload-block upload-block-primary">
             <label className="form-field">
-              <span>Seleccionar PDF</span>
+              <span>Carta / flyer del día (PDF)</span>
 
               <input
                 ref={fileInputRef}
@@ -588,9 +588,9 @@ export default function AdminMenuExtras({
             </button>
           </div>
 
-          <div className="upload-block">
+          <div className="upload-block upload-block-secondary">
             <label className="form-field">
-              <span>Seleccionar imagen</span>
+              <span>Imagen de apoyo (opcional)</span>
 
               <input
                 ref={imageInputRef}

@@ -170,7 +170,8 @@ button {
   gap: 4px;
 }
 
-.main-nav button {
+.main-nav button,
+.main-nav .nav-contact-link {
   min-height: 42px;
   display: inline-flex;
   align-items: center;
@@ -185,11 +186,13 @@ button {
 
   font-size: 14px;
   font-weight: 650;
+  text-decoration: none;
 
   transition: 0.2s ease;
 }
 
-.main-nav button:hover {
+.main-nav button:hover,
+.main-nav .nav-contact-link:hover {
   background: #f5efe5;
   color: #754b32;
 }
@@ -588,9 +591,31 @@ button {
   font-size: 13px;
 }
 
-.footer-inner > span {
+.footer-inner > span,
+.footer-actions span {
   color: #8f8177;
   font-size: 11px;
+}
+
+.footer-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 10px;
+}
+
+.footer-contact {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: #efe4d7;
+  font-size: 13px;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.footer-contact:hover {
+  color: #fff;
 }
 
 /* =========================================================
@@ -1477,6 +1502,11 @@ button {
   align-items: start;
 }
 
+.menu-editor-single {
+  width: 100%;
+  max-width: 980px;
+}
+
 .menu-date-sidebar {
   padding: 17px;
 
@@ -1982,7 +2012,8 @@ button {
     display: flex;
   }
 
-  .main-nav button {
+  .main-nav button,
+  .main-nav .nav-contact-link {
     justify-content: flex-start;
     width: 100%;
   }
@@ -2038,6 +2069,10 @@ button {
 
   .footer-inner {
     flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .footer-actions {
     align-items: flex-start;
   }
 
@@ -2951,9 +2986,9 @@ button {
 
 .upload-grid {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr);
   gap: 16px;
-  align-items: end;
+  align-items: stretch;
 }
 
 .upload-block {
@@ -2961,6 +2996,24 @@ button {
   display: flex;
   flex-direction: column;
   gap: 10px;
+  padding: 14px;
+  border: 1px solid #ece2d9;
+  border-radius: 14px;
+  background: #fffdfa;
+}
+
+.upload-block-primary {
+  border-color: #dcc4ae;
+  background: linear-gradient(180deg, #fffaf5 0%, #fff 100%);
+  box-shadow: 0 8px 20px rgba(117, 75, 50, 0.06);
+}
+
+.upload-block-secondary {
+  background: #fbfaf8;
+}
+
+.upload-block .secondary-button {
+  margin-top: auto;
 }
 
 .upload-block input[type="file"] {
