@@ -384,7 +384,7 @@ function Reservas({ reservas, setEstado, remove }) {
         const estado = norm(r.status)
         return <tr key={r.id} className="border-t border-line"><td className="px-4 py-3 font-semibold">{r.clientName}</td><td className="px-4 py-3 text-muted">{r.service}</td><td className="px-4 py-3 text-muted">{fmtDate(r.date)} · {r.people || ''}</td><td className="px-4 py-3 text-muted">{r.place}</td>
           <td className="px-4 py-3"><div className="flex items-center gap-2"><Badge tone={estado}>{RES_ST[estado] || 'Pendiente'}</Badge><StatusSelect value={estado} options={RES_ST} onChange={(v) => setEstado(r.id, v)} /></div></td>
-          <td className="whitespace-nowrap px-4 py-3"><a aria-label="Escribir por WhatsApp" href={`https://wa.me/${String(r.clientPhone || '').replace(/\D/g, '')}?text=${encodeURIComponent(`Hola ${r.clientName}, te escribe Ruby Sazón sobre tu solicitud.`)}`} target="_blank" rel="noreferrer" className="mr-3 inline-block text-ruby"><FiMessageCircle /></a>
+          <td className="whitespace-nowrap px-4 py-3"><a aria-label="Escribir por WhatsApp" href={waLinkTo(r.clientPhone, `Hola ${r.clientName}, te escribe Ruby Sazón sobre tu solicitud.`)} target="_blank" rel="noreferrer" className="mr-3 inline-block text-ruby"><FiMessageCircle /></a>
             <button aria-label="Eliminar reserva" onClick={() => confirmDel('esta reserva') && remove(r.id)} className="text-red-700"><FiTrash2 /></button></td></tr>
       })}
         {!reservas.length && <tr><td colSpan={6} className="p-8 text-center text-muted">Aún no hay reservas.</td></tr>}</tbody></table></div>

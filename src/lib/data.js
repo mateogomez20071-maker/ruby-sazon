@@ -3,9 +3,20 @@ import { useEffect, useState } from 'react'
 const WA = import.meta.env.VITE_WHATSAPP_NUMBER || '573000000000'
 export const OWNER_ID = import.meta.env.VITE_OWNER_ID || ''
 
+/* wa.me espera dígitos con código de país, sin "+" ni espacios. */
+export function normalizePhone(value) {
+  let digits = String(value || '').replace(/\D/g, '').replace(/^00/, '')
+  if (!digits) return ''
+  // Ya viene con indicativo (ej. 573001112233)
+  if (digits.startsWith('57') && digits.length >= 12) return digits
+  // Número colombiano de 10 dígitos (ej. 3001112233)
+  if (digits.length === 10 && digits.startsWith('3')) return `57${digits}`
+  return digits
+}
+
 export const waLink = (t = '') => `https://wa.me/${WA}?text=${encodeURIComponent(t)}`
 export const waLinkTo = (phone, t = '') =>
-  `https://wa.me/${String(phone || '').replace(/\D/g, '')}?text=${encodeURIComponent(t)}`
+  `https://wa.me/${normalizePhone(phone)}?text=${encodeURIComponent(t)}`
 export const money = (n) => '$ ' + Number(n || 0).toLocaleString('es-CO')
 export const fmtDate = (d) => {
   if (!d) return ''
