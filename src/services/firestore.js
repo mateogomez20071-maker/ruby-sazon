@@ -257,7 +257,17 @@ export async function saveOwnerMenu(ownerId, menuData) {
       ? recovered.categoryMeta
       : DEFAULT_CATEGORY_META;
 
-  const categories = normalizeCategories(menuData.categories, items, categoryMeta);
+  /*
+   * El panel envía "categories" con el estado actual de cada
+   * opción (incluido available: false). Es la fuente de verdad.
+   * "items" solo se usa como respaldo para documentos antiguos
+   * que aún no tenían el mapa de categorías.
+   */
+  const categories = normalizeCategories(
+    menuData.categories,
+    menuData.categories ? undefined : items,
+    categoryMeta
+  );
   const value = (key, fallback) =>
     menuData[key] !== undefined && menuData[key] !== null && menuData[key] !== ""
       ? menuData[key]
@@ -279,6 +289,12 @@ export async function saveOwnerMenu(ownerId, menuData) {
     items: [...legacyItems, ...customItems],
     categories,
     categoryMeta,
+    kitchenOpen:
+      menuData.kitchenOpen === false
+        ? false
+        : recovered?.kitchenOpen === false && menuData.kitchenOpen !== true
+        ? false
+        : value("kitchenOpen", true) !== false,
     images:
       Array.isArray(menuData.images) && menuData.images.length
         ? menuData.images

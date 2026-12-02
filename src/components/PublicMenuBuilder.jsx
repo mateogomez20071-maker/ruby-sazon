@@ -11,6 +11,7 @@ const emptyQuery = () => ({ arroces: '', ensaladas: '', proteinas: '' })
 const blankCustomer = { customerName: '', clientPhone: '', address: '', paymentMethod: 'Efectivo' }
 
 export default function PublicMenuBuilder({ menu }) {
+  const kitchenOpen = menu?.kitchenOpen !== false
   const categories = useMemo(
     () => normalizeCategories(menu?.categories, menu?.items, menu?.categoryMeta),
     [menu]
@@ -35,6 +36,7 @@ export default function PublicMenuBuilder({ menu }) {
   }, [key])
 
   function toggle(categoryKey, option) {
+    if (!kitchenOpen) return
     setPicks((prev) => {
       const current = Array.isArray(prev[categoryKey]) ? prev[categoryKey] : []
       const exists = current.some((o) => o.id === option.id)
@@ -65,8 +67,8 @@ export default function PublicMenuBuilder({ menu }) {
     customer.address ? `Dirección: ${customer.address}` : '',
     '',
     ...groups.flatMap((g) => [
-      `${g.emoji} ${g.label}:`,
-      ...g.options.map((o) => `   • ${o.name}`),
+      `${g.label}:`,
+      ...g.options.map((o) => `- ${o.name}`),
       ''
     ]),
     `Total: ${money(totalPrice)}`,
@@ -82,6 +84,7 @@ export default function PublicMenuBuilder({ menu }) {
     setErrors(er)
     if (Object.keys(er).length) return
 
+    if (!kitchenOpen) return
     setSending(true)
     setFormError('')
     try {
@@ -110,7 +113,14 @@ export default function PublicMenuBuilder({ menu }) {
       <h2 className="h2 mt-3">Arma tu menú</h2>
       <p className="mt-3 text-sm text-muted">Elige tus opciones de cada categoría y envíanos tu combinación por WhatsApp.</p>
 
-      <div className="mt-8 grid gap-5 md:grid-cols-3">
+      {!kitchenOpen && (
+        <div className="card mt-6 border-ruby p-6 text-center">
+          <h3 className="font-serif text-2xl text-ruby">Cocina cerrada temporalmente</h3>
+          <p className="mt-2 text-sm text-muted">En este momento no estamos tomando pedidos. Vuelve más tarde.</p>
+        </div>
+      )}
+
+      <div className={`mt-8 grid gap-5 md:grid-cols-3 ${kitchenOpen ? '' : 'pointer-events-none opacity-60'}`}>
         {categoryList.map((c) => {
           const all = categories[c.key] || []
           const options = all.filter((o) => o.available !== false)
@@ -120,7 +130,9 @@ export default function PublicMenuBuilder({ menu }) {
           return (
             <article key={c.key} className="card p-5">
               <div className="flex items-center gap-3">
-                <span className="grid h-10 w-10 place-items-center rounded-lg bg-blush text-xl">{c.emoji}</span>
+                <span className="grid h-10 w-10 place-items-center rounded-lg bg-blush text-ruby">
+                  <FiCheck size={18} />
+                </span>
                 <div>
                   <h3 className="font-serif text-xl text-ruby">{c.label}</h3>
                   <p className="text-[11px] text-muted">{options.length} opciones disponibles</p>
@@ -189,7 +201,7 @@ export default function PublicMenuBuilder({ menu }) {
           <div className="mt-5 grid gap-4 md:grid-cols-3">
             {groups.map((g) => (
               <div key={g.key} className="rounded-lg bg-cream p-4">
-                <p className="eyebrow !text-[9px]">{g.emoji} {g.label}</p>
+                <p className="eyebrow !text-[9px]">{g.label}</p>
                 <ul className="mt-2 space-y-1 text-sm">
                   {g.options.map((o) => <li key={o.id}>• {o.name}{Number(o.price) > 0 ? ` — ${money(o.price)}` : ''}</li>)}
                 </ul>
@@ -198,6 +210,7 @@ export default function PublicMenuBuilder({ menu }) {
           </div>
         )}
 
+        {kitchenOpen ? (
         <form onSubmit={submitOrder} noValidate className="mt-6 border-t border-line pt-5">
           <p className="eyebrow !text-[9px]">Datos de entrega</p>
 
@@ -237,6 +250,11 @@ export default function PublicMenuBuilder({ menu }) {
             {total === 0 && <span className="text-xs text-muted">Elige al menos una opción para pedir.</span>}
           </div>
         </form>
+        ) : (
+          <p className="mt-6 border-t border-line pt-5 text-sm text-muted">
+            No estamos tomando pedidos en este momento. Puedes seguir consultando el menú.
+          </p>
+        )}
       </div>
     </section>
   )

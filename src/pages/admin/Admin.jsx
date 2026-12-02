@@ -205,11 +205,13 @@ function MenuCrud({ menuMeta, setMenuMeta, ownerId, onNotice }) {
   const [uploading, setUploading] = useState(false)
   const [cats, setCats] = useState(() => normalizeCategories(menuMeta?.categories, menuMeta?.items, menuMeta?.categoryMeta))
   const [categoryMeta, setCategoryMeta] = useState(() => menuMeta?.categoryMeta || DEFAULT_CATEGORY_META)
+  const [kitchenOpen, setKitchenOpen] = useState(() => menuMeta?.kitchenOpen !== false)
   const cloud = cloudinaryStatus()
 
   useEffect(() => {
     setCats(normalizeCategories(menuMeta?.categories, menuMeta?.items, menuMeta?.categoryMeta))
     setCategoryMeta(menuMeta?.categoryMeta || DEFAULT_CATEGORY_META)
+    setKitchenOpen(menuMeta?.kitchenOpen !== false)
   }, [menuMeta?.id])
 
   async function saveAll() {
@@ -223,9 +225,12 @@ function MenuCrud({ menuMeta, setMenuMeta, ownerId, onNotice }) {
         pdfUrl: menuMeta?.pdfUrl || '', pdfName: menuMeta?.pdfName || '',
         pdfSource: menuMeta?.pdfSource || '', pdfPublicId: menuMeta?.pdfPublicId || '',
         images: menuMeta?.images || [], categories: cats, categoryMeta,
+        kitchenOpen,
         items: menuMeta?.items || []
       })
       setMenuMeta(saved)
+      setCats(normalizeCategories(saved.categories, saved.items, saved.categoryMeta))
+      setKitchenOpen(saved.kitchenOpen !== false)
       setDirty(false)
       onNotice('Menú guardado correctamente.')
     } catch (e) {
@@ -303,6 +308,34 @@ function MenuCrud({ menuMeta, setMenuMeta, ownerId, onNotice }) {
       </label>
       <button type="button" onClick={upload} disabled={uploading || !cloud.configured} className="btn btn-primary !py-2 !text-xs"><FiUpload /> {uploading ? 'Subiendo…' : menuMeta?.pdfUrl ? 'Reemplazar carta' : 'Subir carta'}</button>
       {menuMeta?.pdfUrl && <button type="button" onClick={removePdf} className="btn btn-danger !py-2 !text-xs"><FiTrash2 /> Quitar</button>}
+    </div>
+
+    <div className="card mb-6 flex flex-wrap items-center justify-between gap-4 p-5">
+      <div>
+        <p className="eyebrow !text-[9px]">Estado de la cocina</p>
+        <h2 className="mt-1 font-serif text-2xl text-ruby">
+          {kitchenOpen ? 'La cocina está activa' : 'La cocina está cerrada'}
+        </h2>
+        <p className="mt-1 text-[11px] text-muted">
+          {kitchenOpen
+            ? 'El menú acepta pedidos normalmente.'
+            : 'Los clientes no podrán realizar pedidos del menú del día.'}
+        </p>
+      </div>
+      <button
+        type="button"
+        role="switch"
+        aria-checked={kitchenOpen}
+        onClick={() => { setKitchenOpen((v) => !v); setDirty(true) }}
+        className={`inline-flex items-center gap-2 rounded-full border px-4 py-2 text-xs font-semibold transition ${
+          kitchenOpen
+            ? 'border-ruby bg-ruby text-white'
+            : 'border-line bg-cream text-muted'
+        }`}
+      >
+        <span className={`h-2 w-2 rounded-full ${kitchenOpen ? 'bg-white' : 'bg-muted'}`} />
+        {kitchenOpen ? 'Activada' : 'Desactivada'}
+      </button>
     </div>
 
     <AdminCategories
