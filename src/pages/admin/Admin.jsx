@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { FiHome, FiCoffee, FiShoppingBag, FiCalendar, FiBarChart2, FiTrash2, FiLogOut, FiMessageCircle, FiUpload } from 'react-icons/fi'
+import { FiHome, FiCoffee, FiShoppingBag, FiCalendar, FiBarChart2, FiTrash2, FiLogOut, FiMessageCircle, FiUpload, FiFlag, FiPackage, FiSettings, FiLayout } from 'react-icons/fi'
 import { Arrow, Badge, Spinner, Toast } from '../../components/ui'
 import { RES_ST, PED_ST, money, fmtDate, waLinkTo } from '../../lib/data'
 import { logoutUser } from '../../services/auth'
@@ -18,6 +18,8 @@ const tabs = [
   ['menu', 'Menú del día', FiCoffee],
   ['pedidos', 'Pedidos', FiShoppingBag],
   ['reservas', 'Reservas', FiCalendar],
+  ['eventos', 'Eventos', FiFlag],
+  ['inventario', 'Inventario', FiPackage],
   ['metricas', 'Métricas', FiBarChart2]
 ]
 const confirmDel = (t) => window.confirm(`¿Eliminar ${t}? Esta acción no se puede deshacer.`)
@@ -153,6 +155,8 @@ export default function Admin({ ownerId, onLogout, userName, ownerWarning }) {
           {tab === 'menu' && <MenuCrud {...{ menuMeta, setMenuMeta, ownerId, onNotice: notify }} />}
           {tab === 'pedidos' && <Pedidos pedidos={pedidos} setEstado={changeOrder} remove={removeOrder} error={ordersError} />}
           {tab === 'reservas' && <Reservas reservas={reservas} setEstado={changeBooking} remove={removeBooking} />}
+          {tab === 'eventos' && <EventosModule />}
+          {tab === 'inventario' && <InventarioModule />}
           {tab === 'metricas' && <Metricas {...{ reservas, pedidos }} />}
         </>}
       </main>
@@ -408,5 +412,50 @@ function Metricas({ reservas, pedidos }) {
         <p className="mt-2 text-muted">Conectado con {gaId}. Consulta visitas, clics a WhatsApp y comportamiento en analytics.google.com.</p>
       </div>
     )}
+  </>
+}
+
+function EventosModule() {
+  return <>
+    <Title sub="Planificación y ejecución de eventos completos.">Eventos</Title>
+    <div className="card p-8 md:p-10">
+      <div className="mx-auto max-w-xl text-center">
+        <div className="mx-auto grid h-14 w-14 place-items-center rounded-full bg-sage text-ruby"><FiFlag size={26} /></div>
+        <h3 className="mt-5 font-serif text-2xl text-ruby">Implementación a futuro</h3>
+        <p className="mt-3 text-sm text-muted">
+          Este módulo permitirá crear eventos con pestañas y apartados propios. Requiere una tabla nueva en la base de datos,
+          manejo de tareas por evento y seguimiento de ejecución.
+        </p>
+        <p className="mt-4 text-xs text-muted">
+          Por el alcance de esta entrega se deja únicamente la vista, sin alta ni edición de datos.
+        </p>
+      </div>
+    </div>
+  </>
+}
+
+function InventarioModule() {
+  const apartados = [
+    { name: 'Insumos', icon: FiCoffee, text: 'Ingredientes y materias primas para la preparación diaria.' },
+    { name: 'Equipamiento', icon: FiSettings, text: 'Herramientas, electrodomésticos y utensilios de cocina.' },
+    { name: 'Mobiliario', icon: FiLayout, text: 'Mesas, sillas y elementos para vestir los eventos.' }
+  ]
+  return <>
+    <Title sub="Vista general de los recursos del emprendimiento.">Inventario</Title>
+    <div className="grid gap-5 md:grid-cols-3">
+      {apartados.map(({ name, icon: Icon, text }) => (
+        <section key={name} className="card flex flex-col p-6">
+          <div className="flex items-center gap-3">
+            <div className="grid h-10 w-10 place-items-center rounded-full bg-sage text-ruby"><Icon size={20} /></div>
+            <h3 className="font-serif text-xl text-ruby">{name}</h3>
+          </div>
+          <p className="mt-4 text-sm text-muted">{text}</p>
+          <div className="mt-6 flex-1 rounded-md border border-dashed border-line p-5 text-center">
+            <p className="text-xs text-muted">Sin registros por ahora</p>
+            <p className="mt-1 text-[11px] text-muted">Los elementos aparecerán aquí cuando se habilite la gestión.</p>
+          </div>
+        </section>
+      ))}
+    </div>
   </>
 }

@@ -12,7 +12,19 @@ const required = ['nombre', 'whatsapp', 'servicio', 'fecha', 'hora', 'personas',
 const horas = ['8:00 a. m.', '10:00 a. m.', '12:00 m.', '2:00 p. m.', '4:00 p. m.', '6:00 p. m.', '8:00 p. m.']
 const servicios = ['Cocina para eventos', 'Alquiler de mobiliario', 'Evento completo (cocina + mobiliario)']
 
-const mensaje = (f, code = '') => `Hola Ruby, quiero reservar:\n${code ? `• Código: ${code}\n` : ''}• Nombre: ${f.nombre}\n• Servicio: ${f.servicio}\n• Fecha: ${f.fecha} (${f.hora})\n• Personas: ${f.personas}\n• Lugar: ${f.lugar}\n• WhatsApp: ${f.whatsapp}${f.correo ? `\n• Correo: ${f.correo}` : ''}${f.idea ? `\n• Idea: ${f.idea}` : ''}`
+const mensaje = (f, code = '') => [
+  'Hola Ruby, quiero reservar:',
+  `• Código: ${code || ''}`,
+  `• Nombre: ${f.nombre}`,
+  `• Número: ${f.whatsapp}`,
+  `• Correo: ${f.correo || 'No indicado'}`,
+  `• Servicio: ${f.servicio}`,
+  `• Fecha: ${f.fecha}`,
+  `• Hora: ${f.hora}`,
+  `• Personas: ${f.personas}`,
+  `• Lugar: ${f.lugar}`,
+  ...(f.idea ? [`• Nota: ${f.idea}`] : [])
+].join('\n')
 
 export default function Reservas() {
   const [form, setForm] = useState(init)

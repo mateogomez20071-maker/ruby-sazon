@@ -58,7 +58,7 @@ src/
     Menu.jsx              Menú del día desde Firestore + botón Pedir
     Reservas.jsx          Formulario de reserva validado + WhatsApp
     Login.jsx             Acceso al panel con Firebase Auth
-    admin/Admin.jsx       Dashboard, Menú CRUD, Pedidos, Reservas, Métricas
+    admin/Admin.jsx       Dashboard, Menú CRUD, Pedidos, Reservas, Eventos, Inventario, Métricas
   components/
     ui.jsx                Header, Footer, Field, Badge, Modal, Toast, Photo
     PedidoModal.jsx       Formulario de pedido (US-06)
@@ -107,3 +107,15 @@ Si falta `VITE_CLOUDINARY_CLOUD_NAME` o `VITE_CLOUDINARY_UPLOAD_PRESET`, el pane
 ## Netlify
 
 Build: `npm run build` · Publish: `dist` · Variables de entorno desde `.env.example`.
+
+## Módulos del panel
+
+- **Eventos:** vista informativa («Implementación a futuro»). Requiere tabla nueva, pestañas de eventos y apartados.
+- **Inventario:** vista con tres apartados — Insumos, Equipamiento y Mobiliario. Sin gestión de datos por ahora.
+- **Métricas:** resumen de ingresos, pedidos, reservas y tasa de aceptación (+ GA4 si se configura).
+
+## Orden del mensaje de reserva (WhatsApp)
+
+`Código → Nombre → Número → Correo → Servicio → Fecha → Hora → Personas → Lugar → Nota`
+
+Sigue el orden del formulario de Reservas. La nota solo aparece si el cliente la escribió.
