@@ -1,0 +1,8 @@
+[build]
+  command = "npm run build"
+  publish = "dist"
+
+# VITE_OWNER_ID es un UID público de Firebase Auth, no una credencial.
+# Se inyecta a propósito en el bundle para que el sitio público sepa qué menú leer.
+[build.environment]
+  SECRETS_SCAN_OMIT_KEYS = "VITE_OWNER_ID"

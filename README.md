@@ -108,6 +108,8 @@ Si falta `VITE_CLOUDINARY_CLOUD_NAME` o `VITE_CLOUDINARY_UPLOAD_PRESET`, el pane
 
 Build: `npm run build` · Publish: `dist` · Variables de entorno desde `.env.example`.
 
+`netlify.toml` fija el build/publish y declara `SECRETS_SCAN_OMIT_KEYS = "VITE_OWNER_ID"`: ese UID es público y viaja en el bundle a propósito, por lo que el escáner de secretos no debe bloquearlo. Las reglas de Firestore validan la sesión con `request.auth.uid`, sin UID escrito en el código.
+
 ## Módulos del panel
 
 - **Eventos:** vista informativa («Implementación a futuro»). Requiere tabla nueva, pestañas de eventos y apartados.
