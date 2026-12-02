@@ -269,7 +269,10 @@ function MenuCrud({ menuMeta, setMenuMeta, ownerId, onNotice }) {
 
     {!cloud.configured && (
       <div className="mb-4">
-        <Toast kind="error">No pudimos preparar la carga de archivos. Inténtalo más tarde.</Toast>
+        <Toast kind="error">
+          Faltan variables de Cloudinary en el entorno: {cloud.missing.join(', ')}.
+          Configúralas en Netlify y vuelve a desplegar.
+        </Toast>
       </div>
     )}
 

@@ -75,7 +75,7 @@ export default function AdminImages({ ownerId, menuMeta, setMenuMeta, onDirty, o
 
       {!status.configured && (
         <p className="mt-3 rounded-md bg-rose-100 p-3 text-xs text-red-700">
-          No pudimos preparar la carga de imágenes. Inténtalo más tarde.
+          Faltan variables de Cloudinary: {status.missing.join(', ')}. Configúralas en Netlify y vuelve a desplegar.
         </p>
       )}
 
