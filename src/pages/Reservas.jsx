@@ -1,11 +1,11 @@
 import { useState } from 'react'
 import { FaWhatsapp } from 'react-icons/fa'
 import { Arrow, Field, Spinner, Toast } from '../components/ui'
-import { OWNER_ID, waLink, normalizePhone } from '../lib/data'
+import { OWNER_ID, waLink, normalizePhone, COUNTRY_CODES } from '../lib/data'
 import { createBooking } from '../services/firestore'
 
 const init = {
-  nombre: '', whatsapp: '', correo: '', servicio: 'Cocina para eventos',
+  nombre: '', countryCode: '57', whatsapp: '', correo: '', servicio: 'Cocina para eventos',
   fecha: '', hora: '', personas: '', lugar: '', idea: ''
 }
 const required = ['nombre', 'whatsapp', 'servicio', 'fecha', 'hora', 'personas', 'lugar']
@@ -51,8 +51,10 @@ export default function Reservas() {
     }
     const er = {}
     required.forEach((k) => { if (!String(form[k]).trim()) er[k] = 'Este campo es obligatorio.' })
-    if (!er.whatsapp && !/^57\d{10}$/.test(normalizePhone(form.whatsapp))) {
-      er.whatsapp = 'Ingresa un celular válido (ej. 3001234567).'
+    const country = COUNTRY_CODES.find((c) => c.code === form.countryCode)
+    const fullPhone = normalizePhone(form.whatsapp, form.countryCode)
+    if (!er.whatsapp && (!country || fullPhone.length !== country.code.length + country.digits)) {
+      er.whatsapp = 'Revisa el número: debe tener la cantidad de dígitos del país seleccionado.'
     }
     if (form.correo && !/^\S+@\S+\.\S+$/.test(form.correo)) er.correo = 'Revisa el formato: nombre@correo.com'
     if (!er.personas && Number(form.personas) < 1) er.personas = 'Indica un número de personas mayor a 0.'
@@ -62,7 +64,7 @@ export default function Reservas() {
     setLoading(true)
     setFormError('')
     try {
-      const cleanForm = { ...form, whatsapp: normalizePhone(form.whatsapp) }
+      const cleanForm = { ...form, whatsapp: normalizePhone(form.whatsapp, form.countryCode) }
       const booking = await createBooking(OWNER_ID, cleanForm)
       const withCode = { ...cleanForm, code: booking.id.slice(-6) }
       setSent(withCode)
@@ -104,7 +106,12 @@ export default function Reservas() {
             {formError && <div className="mt-4"><Toast kind="error">{formError}</Toast></div>}
             <div className="mt-6 grid gap-5 sm:grid-cols-2">
               <Field id="nombre" label="Nombre completo" req error={errors.nombre}><input {...p('nombre')} placeholder="¿Cómo te llamas?" autoComplete="name" /></Field>
-              <Field id="whatsapp" label="WhatsApp" req error={errors.whatsapp}><input {...p('whatsapp')} type="tel" placeholder="Código de país y número" autoComplete="tel" /></Field>
+              <Field id="countryCode" label="País / indicativo" req>
+                <select {...p('countryCode')}>
+                  {COUNTRY_CODES.map((c) => <option key={c.code} value={c.code}>{c.label}</option>)}
+                </select>
+              </Field>
+              <Field id="whatsapp" label="WhatsApp" req error={errors.whatsapp}><input {...p('whatsapp')} type="tel" placeholder="Sin indicativo, ej. 3001234567" autoComplete="tel" /></Field>
               <Field id="correo" label="Correo electrónico" error={errors.correo}><input {...p('correo')} type="email" placeholder="tu@correo.com" autoComplete="email" /></Field>
               <Field id="servicio" label="Servicio" req error={errors.servicio}><select {...p('servicio')}>{servicios.map((s) => <option key={s}>{s}</option>)}</select></Field>
               <Field id="fecha" label="Fecha del evento" req error={errors.fecha}><input {...p('fecha')} type="date" min={new Date().toISOString().slice(0, 10)} /></Field>
@@ -112,6 +119,7 @@ export default function Reservas() {
               <Field id="personas" label="Número de personas" req error={errors.personas}><input {...p('personas')} type="number" min="1" placeholder="Ej. 50 invitados" /></Field>
               <Field id="lugar" label="Lugar del evento" req error={errors.lugar}><input {...p('lugar')} placeholder="Ciudad o dirección" /></Field>
             </div>
+            <p className="mt-3 text-[11px] text-muted">El indicativo del país se agrega automáticamente a tu número.</p>
             <div className="mt-5"><Field id="idea" label="¿Qué tienes en mente?"><textarea {...p('idea')} rows={3} placeholder="Tipo de celebración, platos favoritos, mobiliario o necesidades alimentarias…" /></Field></div>
             <p className="mt-5 text-[11px] text-muted">Al continuar, autorizas que Ruby Sazón te contacte para atender esta solicitud.</p>
             <button type="submit" disabled={loading} className="btn btn-primary mt-3 w-full">

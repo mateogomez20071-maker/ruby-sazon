@@ -121,3 +121,14 @@ Build: `npm run build` · Publish: `dist` · Variables de entorno desde `.env.ex
 `Código → Nombre → Número → Correo → Servicio → Fecha → Hora → Personas → Lugar → Nota`
 
 Sigue el orden del formulario de Reservas. La nota solo aparece si el cliente la escribió.
+
+## Indicativos en reservas
+
+El formulario permite elegir el país y agrega el indicativo automáticamente al número de WhatsApp:
+
+- Colombia **+57** (10 dígitos)
+- Ecuador **+593** (9 dígitos)
+- Venezuela **+58** (10 dígitos)
+- Panamá **+507** (8 dígitos)
+
+El número se guarda normalizado en `bookings.clientPhone`, por lo que el panel admin abre directamente el chat correcto.

@@ -3,15 +3,33 @@ import { useEffect, useState } from 'react'
 const WA = import.meta.env.VITE_WHATSAPP_NUMBER || '573000000000'
 export const OWNER_ID = import.meta.env.VITE_OWNER_ID || ''
 
-/* wa.me espera dígitos con código de país, sin "+" ni espacios. */
-export function normalizePhone(value) {
+/* Indicativos permitidos en el formulario de reservas. */
+export const COUNTRY_CODES = [
+  { code: '57', label: 'Colombia (+57)', digits: 10 },
+  { code: '593', label: 'Ecuador (+593)', digits: 9 },
+  { code: '58', label: 'Venezuela (+58)', digits: 10 },
+  { code: '507', label: 'Panamá (+507)', digits: 8 }
+]
+
+/*
+ * wa.me espera dígitos con indicativo, sin "+" ni espacios.
+ * Si se pasa `countryCode`, se quita cualquier indicativo conocido
+ * y se antepone el elegido. Si no, se respeta un número internacional
+ * ya guardado (uso del panel de administración).
+ */
+export function normalizePhone(value, countryCode) {
   let digits = String(value || '').replace(/\D/g, '').replace(/^00/, '')
   if (!digits) return ''
-  // Ya viene con indicativo (ej. 573001112233)
-  if (digits.startsWith('57') && digits.length >= 12) return digits
-  // Número colombiano de 10 dígitos (ej. 3001112233)
-  if (digits.length === 10 && digits.startsWith('3')) return `57${digits}`
-  return digits
+  const known = COUNTRY_CODES.find((c) => digits.startsWith(c.code))
+
+  if (!countryCode) {
+    if (known) return digits
+    if (digits.length === 10 && digits.startsWith('3')) return `57${digits}`
+    return digits
+  }
+
+  if (known) digits = digits.slice(known.code.length)
+  return `${countryCode}${digits}`
 }
 
 export const waLink = (t = '') => `https://wa.me/${WA}?text=${encodeURIComponent(t)}`
