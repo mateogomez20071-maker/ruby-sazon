@@ -45,9 +45,9 @@ export default function App() {
   if (isAdmin && user) {
     const ownerId = OWNER_ID || user.uid
     const ownerWarning = OWNER_ID && user.uid !== OWNER_ID
-      ? 'La cuenta iniciada no coincide con VITE_OWNER_ID. Los cambios podrían no guardarse ni verse en el sitio público.'
+      ? 'No se pudo verificar la configuración de la cuenta. Algunos cambios podrían no guardarse.'
       : ''
-    return <Admin ownerId={ownerId} sessionUid={user.uid} userName={userData?.name || user.email} onLogout={() => go('/')} ownerWarning={ownerWarning} />
+    return <Admin ownerId={ownerId} userName={userData?.name || user.email} onLogout={() => go('/')} ownerWarning={ownerWarning} />
   }
 
   const page = {

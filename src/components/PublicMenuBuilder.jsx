@@ -98,10 +98,7 @@ export default function PublicMenuBuilder({ menu }) {
       setSentCode(order.code)
       window.open(waLink(message(order.code)), '_blank', 'noopener,noreferrer')
     } catch (err) {
-      const denied = err?.code === 'permission-denied'
-      setFormError(denied
-        ? 'Firestore rechazó el pedido. Falta publicar la regla de orders en firestore.rules (ver panel → Pedidos).'
-        : err?.message || 'No se pudo registrar el pedido. Inténtalo de nuevo.')
+      setFormError('No se pudo registrar el pedido. Inténtalo de nuevo.')
     } finally {
       setSending(false)
     }

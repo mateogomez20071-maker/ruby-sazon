@@ -92,7 +92,7 @@ firebase deploy --only firestore:rules
 
 ## Imágenes
 
-Coloca las fotos en `public/img/`: `hero.jpg`, `ruby.jpg`, `arroz-pollo.jpg`, `res-salsa.jpg`, `bowl-huerta.jpg`. Si no existen, se muestra un marcador elegante.
+Las fotos de la portada están en `public/img/`: `hero.png` (primera imagen) y `ruby.jpg` (segunda imagen), copiadas desde la carpeta `IMAGENES`. Si faltan, se muestra un marcador elegante.
 
 Además, la emprendedora puede subir fotos del menú desde el panel (**Imágenes del menú**) con Cloudinary. Se guardan en `images[]` del documento `dailyMenus/{ownerId}` y se muestran en la vista pública.
 

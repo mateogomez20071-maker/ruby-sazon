@@ -20,7 +20,7 @@ export default function Home() {
         </div>
         <p className="mt-6 text-[11px] text-muted">Preparado al día / Bajo pedido / Con amor</p>
       </div>
-      <Photo src="/img/hero.jpg" alt="Plato de res en salsa con arroz" className="aspect-[4/3] w-full rounded-tl-[3rem] rounded-tr-[6rem] rounded-b-md" />
+      <Photo src="/img/hero.png" alt="Plato de res en salsa con arroz" className="aspect-[4/3] w-full rounded-tl-[3rem] rounded-tr-[6rem] rounded-b-md" />
     </section>
 
     <section className="bg-blush">

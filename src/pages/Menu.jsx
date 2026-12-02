@@ -21,7 +21,7 @@ export default function Menu() {
     let active = true
     async function load() {
       if (!OWNER_ID) {
-        setError('Falta configurar VITE_OWNER_ID en el entorno.')
+        setError('No se pudo cargar el menú. Inténtalo más tarde.')
         setLoading(false)
         return
       }

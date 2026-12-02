@@ -34,7 +34,7 @@ export default function Reservas() {
   async function submit(e) {
     e.preventDefault()
     if (!OWNER_ID) {
-      setFormError('Falta configurar VITE_OWNER_ID en el entorno para guardar la reserva.')
+      setFormError('No se pudo enviar la reserva. Inténtalo de nuevo más tarde.')
       return
     }
     const er = {}

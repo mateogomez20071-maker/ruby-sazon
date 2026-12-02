@@ -35,7 +35,7 @@ const StatusSelect = ({ value, options, onChange }) => (
   </select>
 )
 
-export default function Admin({ ownerId, sessionUid, onLogout, userName, ownerWarning }) {
+export default function Admin({ ownerId, onLogout, userName, ownerWarning }) {
   const [tab, setTab] = useState('inicio')
   const [dishes, setDishes] = useState([])
   const [reservas, setReservas] = useState([])
@@ -59,11 +59,8 @@ export default function Admin({ ownerId, sessionUid, onLogout, userName, ownerWa
     const failed = []
     if (rb.status === 'rejected') { console.error('Reservas:', rb.reason); failed.push('reservas') }
     if (ro.status === 'rejected') {
-      const denied = ro.reason?.code === 'permission-denied'
       console.error('Pedidos:', ro.reason)
-      setOrdersError(denied
-        ? 'No se pudieron cargar los pedidos. La cuenta activa no coincide con la dueña de los pedidos o faltan reglas de Firestore.'
-        : 'No se pudieron cargar los pedidos. Revisa tu conexión.')
+      setOrdersError('No se pudieron cargar los pedidos. Inténtalo más tarde.')
     } else setOrdersError('')
     if (rm.status === 'rejected') { console.error('Menú:', rm.reason); failed.push('menú') }
 
@@ -83,11 +80,7 @@ export default function Admin({ ownerId, sessionUid, onLogout, userName, ownerWa
     })))
 
     if (failed.length) {
-      const denied = [rb, ro, rm].some((r) => r.status === 'rejected' && r.reason?.code === 'permission-denied')
-      notify(
-        `No se pudieron cargar: ${failed.join(', ')}. ${denied ? 'Revisa las reglas de Firestore.' : 'Revisa tu conexión.'}`,
-        'error'
-      )
+      notify('No se pudo cargar parte de la información. Inténtalo de nuevo más tarde.', 'error')
     }
     setLoading(false)
   }
@@ -139,7 +132,6 @@ export default function Admin({ ownerId, sessionUid, onLogout, userName, ownerWa
           <div className="leading-none">
             <p className="font-serif text-2xl">Ruby Sazón</p>
             <p className="mt-1 text-[9px] uppercase tracking-[.2em]">Administración</p>
-            <p className="mt-1 text-[9px] text-white/70">Owner: {ownerId?.slice(0, 12)}… · Sesión: {sessionUid?.slice(0, 12)}…</p>
           </div>
           <div className="flex gap-2">
             <a href="#/" className="rounded border border-white/60 px-3 py-1.5 text-xs hover:bg-white/10"><span className="inline-flex items-center gap-1">Ver sitio <Arrow /></span></a>
@@ -155,14 +147,11 @@ export default function Admin({ ownerId, sessionUid, onLogout, userName, ownerWa
 
       <main className="mx-auto max-w-6xl px-5 py-10">
         {ownerWarning && <div className="mb-5"><Toast kind="error">{ownerWarning}</Toast></div>}
-        {notice && <div className="mb-5 flex flex-wrap items-center gap-3" role="status">
-          <div className="flex-1"><Toast kind={notice.kind}>{notice.text}</Toast></div>
-          <button type="button" onClick={() => { setNotice(null); load() }} className="btn btn-outline !py-2 !text-xs">Reintentar</button>
-        </div>}
+        {notice && <div className="mb-5" role="status"><Toast kind={notice.kind}>{notice.text}</Toast></div>}
         {loading ? <div className="card p-10 text-center text-muted">Cargando información…</div> : <>
           {tab === 'inicio' && <Inicio {...{ dishes, reservas, pedidos, setTab }} userName={userName} />}
           {tab === 'menu' && <MenuCrud {...{ menuMeta, setMenuMeta, ownerId, onNotice: notify }} />}
-          {tab === 'pedidos' && <Pedidos pedidos={pedidos} setEstado={changeOrder} remove={removeOrder} error={ordersError} onRetry={load} />}
+          {tab === 'pedidos' && <Pedidos pedidos={pedidos} setEstado={changeOrder} remove={removeOrder} error={ordersError} />}
           {tab === 'reservas' && <Reservas reservas={reservas} setEstado={changeBooking} remove={removeBooking} />}
           {tab === 'metricas' && <Metricas {...{ reservas, pedidos }} />}
         </>}
@@ -234,9 +223,7 @@ function MenuCrud({ menuMeta, setMenuMeta, ownerId, onNotice }) {
       setDirty(false)
       onNotice('Menú guardado correctamente.')
     } catch (e) {
-      const msg = e?.code === 'permission-denied' || /permission/i.test(e?.message || '')
-        ? 'Firestore rechazó el guardado. Revisa las reglas y que la sesión coincida con VITE_OWNER_ID.'
-        : e?.message || 'No se pudo guardar el menú.'
+      const msg = 'No se pudo guardar el menú. Inténtalo de nuevo.'
       onNotice(msg, 'error')
     } finally {
       setSaving(false)
@@ -276,15 +263,9 @@ function MenuCrud({ menuMeta, setMenuMeta, ownerId, onNotice }) {
 
     {dirty && <div className="mb-4"><Toast>Tienes cambios sin guardar. Presiona «Guardar menú» para publicarlos.</Toast></div>}
 
-    {cloud.configured ? (
-      <p className="mb-4 rounded-md bg-sage px-4 py-2 text-[11px] text-green-900">
-        Cloudinary conectado · <strong>{cloud.cloudName}</strong> · preset <strong>{cloud.preset}</strong>
-      </p>
-    ) : (
+    {!cloud.configured && (
       <div className="mb-4">
-        <Toast kind="error">
-          Cloudinary no está configurado. Agrega {cloud.missing.join(' y ')} en .env.local y en Netlify, y reinicia el servidor.
-        </Toast>
+        <Toast kind="error">No pudimos preparar la carga de archivos. Inténtalo más tarde.</Toast>
       </div>
     )}
 
@@ -357,19 +338,10 @@ function MenuCrud({ menuMeta, setMenuMeta, ownerId, onNotice }) {
   </>
 }
 
-function Pedidos({ pedidos, setEstado, remove, error, onRetry }) {
+function Pedidos({ pedidos, setEstado, remove, error }) {
   return <>
     <Title sub="Pedidos del menú del día enviados por WhatsApp.">Pedidos</Title>
-    {error && <div className="mb-4 space-y-3">
-      <Toast kind="error">{error}</Toast>
-      <div className="card p-4 text-xs text-muted">
-        <p className="font-semibold text-ruby">Cómo solucionarlo</p>
-        <p className="mt-2">1. Abre las reglas de Firestore: <a className="font-semibold text-ruby underline" href="https://console.firebase.google.com/project/sazon-oculta/firestore/rules" target="_blank" rel="noreferrer">consola de Firebase</a>.</p>
-        <p className="mt-1">2. Pega la regla de <code className="rounded bg-cream px-1">match /orders/&#123;orderId&#125;</code> que está en <code className="rounded bg-cream px-1">firestore.rules</code> y publica.</p>
-        <p className="mt-1">3. O ejecuta <code className="rounded bg-cream px-1">firebase deploy --only firestore:rules</code>.</p>
-        {onRetry && <button type="button" onClick={onRetry} className="btn btn-outline mt-3 !py-2 !text-xs">Reintentar carga</button>}
-      </div>
-    </div>}
+    {error && <div className="mb-4"><Toast kind="error">{error}</Toast></div>}
     <div className="card overflow-x-auto"><table className="w-full text-sm"><thead className="bg-sage"><tr><Th>Cliente</Th><Th>Pedido</Th><Th>Total</Th><Th>Entrega</Th><Th>Estado</Th><Th> </Th></tr></thead>
       <tbody>{pedidos.map((p) => <tr key={p.id} className="border-t border-line">
         <td className="px-4 py-3 font-semibold">
