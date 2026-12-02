@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { FaWhatsapp } from 'react-icons/fa'
 import { Arrow, Field, Spinner, Toast } from '../components/ui'
-import { OWNER_ID, waLink } from '../lib/data'
+import { OWNER_ID, waLink, normalizePhone } from '../lib/data'
 import { createBooking } from '../services/firestore'
 
 const init = {
@@ -51,7 +51,9 @@ export default function Reservas() {
     }
     const er = {}
     required.forEach((k) => { if (!String(form[k]).trim()) er[k] = 'Este campo es obligatorio.' })
-    if (!er.whatsapp && form.whatsapp.replace(/\D/g, '').length < 7) er.whatsapp = 'Ingresa un número válido con código de país.'
+    if (!er.whatsapp && !/^57\d{10}$/.test(normalizePhone(form.whatsapp))) {
+      er.whatsapp = 'Ingresa un celular válido (ej. 3001234567).'
+    }
     if (form.correo && !/^\S+@\S+\.\S+$/.test(form.correo)) er.correo = 'Revisa el formato: nombre@correo.com'
     if (!er.personas && Number(form.personas) < 1) er.personas = 'Indica un número de personas mayor a 0.'
     setErrors(er)
@@ -60,8 +62,9 @@ export default function Reservas() {
     setLoading(true)
     setFormError('')
     try {
-      const booking = await createBooking(OWNER_ID, form)
-      const withCode = { ...form, code: booking.id.slice(-6) }
+      const cleanForm = { ...form, whatsapp: normalizePhone(form.whatsapp) }
+      const booking = await createBooking(OWNER_ID, cleanForm)
+      const withCode = { ...cleanForm, code: booking.id.slice(-6) }
       setSent(withCode)
       window.open(waLink(mensaje(withCode, booking.id.slice(-6))), '_blank', 'noopener,noreferrer')
     } catch (error) {

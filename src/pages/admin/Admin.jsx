@@ -430,7 +430,7 @@ function EventosModule() {
           manejo de tareas por evento y seguimiento de ejecución.
         </p>
         <p className="mt-4 text-xs text-muted">
-          Por el alcance de esta entrega se deja únicamente la vista, sin alta ni edición de datos.
+          Por el alcance de esta entrega se deja únicamente la vista, sin CRUD.
         </p>
       </div>
     </div>
