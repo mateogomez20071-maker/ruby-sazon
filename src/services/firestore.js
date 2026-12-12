@@ -11,8 +11,11 @@ import {
   where,
   arrayUnion,
   arrayRemove,
-  serverTimestamp
+  serverTimestamp,
+  onSnapshot
 } from "firebase/firestore";
+
+import { todayLocal, toDate } from "../lib/data";
 
 import { db } from "./firebase";
 import {
@@ -151,41 +154,6 @@ export async function getMenus(ownerId) {
   return menus;
 }
 
-export async function getMenu(ownerId, date) {
-  if (!ownerId || !date) {
-    throw new Error("Se necesita ownerId y fecha.");
-  }
-
-  const menuId = `${ownerId}_${date}`;
-
-  const menuRef = doc(
-    db,
-    "dailyMenus",
-    menuId
-  );
-
-  const snapshot = await getDoc(menuRef);
-
-  if (!snapshot.exists()) {
-    return null;
-  }
-
-  const data = normalizeStoredMenu(
-    snapshot.data()
-  );
-
-  if (data.ownerId !== ownerId) {
-    throw new Error(
-      "No tienes permiso para ver este menú."
-    );
-  }
-
-  return {
-    id: snapshot.id,
-    ...data
-  };
-}
-
 export async function getOwnerMenu(ownerId) {
   if (!ownerId) throw new Error("No se recibió el ownerId.");
 
@@ -278,7 +246,7 @@ export async function saveOwnerMenu(ownerId, menuData) {
 
   const data = {
     ownerId,
-    date: menuData.date || recovered?.date || new Date().toISOString().slice(0, 10),
+    date: menuData.date || recovered?.date || todayLocal(),
     title: value("title", "Menú del día"),
     subtitle: value("subtitle", ""),
     availableUntil: value("availableUntil", "15:00"),
@@ -308,158 +276,6 @@ export async function saveOwnerMenu(ownerId, menuData) {
   await setDoc(menuRef, data);
   return { id: menuId, ...data };
 }
-export async function saveMenu(ownerId, menuData) {
-  if (!ownerId) {
-    throw new Error("No se recibió el ownerId.");
-  }
-
-  if (!menuData?.date) {
-    throw new Error("El menú necesita una fecha.");
-  }
-
-  const menuId =
-    menuData.id ||
-    `${ownerId}_${menuData.date}`;
-
-  const menuRef = doc(
-    db,
-    "dailyMenus",
-    menuId
-  );
-
-  /*
-   * Un id de otro emprendedor nunca debe poder
-   * sobrescribirse. Si el documento tenía la estructura
-   * antigua, se recuperan sus datos antes de reescribirlo.
-   */
-  let recovered = null;
-
-  if (menuData.id) {
-    const existing = await getDoc(menuRef);
-
-    if (existing.exists()) {
-      recovered = normalizeStoredMenu(existing.data());
-
-      if (recovered.ownerId !== ownerId) {
-        throw new Error(
-          "No tienes permiso para modificar este menú."
-        );
-      }
-    }
-  }
-
-  /*
-   * "items" es la fuente de verdad. Las opciones de
-   * Arroces/Ensaladas/Proteínas se guardan dentro de
-   * items con su category, y "categories" queda como
-   * copia legible para compatibilidad con la UI.
-   */
-  const items =
-    Array.isArray(menuData.items) &&
-    menuData.items.length
-      ? menuData.items
-      : Array.isArray(recovered?.items)
-      ? recovered.items
-      : [];
-
-  const categoryMeta =
-    Array.isArray(menuData.categoryMeta) && menuData.categoryMeta.length
-      ? menuData.categoryMeta
-      : Array.isArray(recovered?.categoryMeta)
-      ? recovered.categoryMeta
-      : DEFAULT_CATEGORY_META;
-
-  const categories = normalizeCategories(
-    menuData.categories,
-    items,
-    categoryMeta
-  );
-
-  const value = (key, fallback) =>
-    menuData[key] || recovered?.[key] || fallback;
-
-  const legacyItems = items.filter(
-    (item) => !isCustomCategory(item, categoryMeta)
-  );
-
-  const customItems = categoriesToItems(categories, categoryMeta);
-
-  /*
-   * El PDF nunca se guarda dentro de Firestore,
-   * solamente su URL y sus datos.
-   */
-  const data = {
-    ownerId,
-    date: menuData.date,
-    title: value("title", "Menú del día"),
-    subtitle: value("subtitle", ""),
-    availableUntil: value(
-      "availableUntil",
-      "15:00"
-    ),
-    pdfUrl: value("pdfUrl", ""),
-    pdfName: value("pdfName", ""),
-    pdfSource: value("pdfSource", ""),
-    pdfPublicId: value("pdfPublicId", ""),
-    items: [...legacyItems, ...customItems],
-    categories,
-    categoryMeta,
-    images:
-      Array.isArray(menuData.images) &&
-      menuData.images.length
-        ? menuData.images
-        : Array.isArray(recovered?.images)
-        ? recovered.images
-        : [],
-    ...(recovered?.createdAt
-      ? { createdAt: recovered.createdAt }
-      : {}),
-    updatedAt: serverTimestamp()
-  };
-
-  /*
-   * Se reescribe el documento completo (sin merge) para
-   * eliminar campos sueltos de la estructura antigua.
-   * Todos los datos conocidos se copian antes.
-   */
-  await setDoc(menuRef, data);
-
-  return {
-    id: menuId,
-    ...data
-  };
-}
-
-export async function deleteMenu(ownerId, menuId) {
-  if (!ownerId || !menuId) {
-    throw new Error(
-      "Se necesita ownerId y menuId."
-    );
-  }
-
-  const menuRef = doc(
-    db,
-    "dailyMenus",
-    menuId
-  );
-
-  const snapshot = await getDoc(menuRef);
-
-  if (!snapshot.exists()) {
-    return;
-  }
-
-  const data = snapshot.data();
-
-  if (data.ownerId !== ownerId) {
-    throw new Error(
-      "No tienes permiso para eliminar este menú."
-    );
-  }
-
-  await deleteDoc(menuRef);
-}
-
 /*
  * Acciones puntuales sobre el menú guardado. Se usa
  * updateDoc en vez de saveMenu para no sobrescribir
@@ -468,7 +284,7 @@ export async function deleteMenu(ownerId, menuId) {
 /*
  * No se hace getDoc previo: las reglas de Firestore
  * validan ownerId en la escritura. Se incluye ownerId
- * en el update para que un dueño no pueda altering
+ * en el update para que un dueño no pueda alterar
  * el menú de otro aunque las reglas fueran permisivas.
  */
 function menuRefFor(ownerId, menuId) {
@@ -550,46 +366,12 @@ export async function getBookings(ownerId) {
 
   const snapshot = await getDocs(q);
 
-  return snapshot.docs.map((bookingDoc) => ({
-    id: bookingDoc.id,
-    ...bookingDoc.data()
-  }));
-}
-
-export async function getBooking(
-  ownerId,
-  bookingId
-) {
-  if (!ownerId || !bookingId) {
-    throw new Error(
-      "Se necesita ownerId y bookingId."
-    );
-  }
-
-  const bookingRef = doc(
-    db,
-    "bookings",
-    bookingId
-  );
-
-  const snapshot = await getDoc(bookingRef);
-
-  if (!snapshot.exists()) {
-    return null;
-  }
-
-  const data = snapshot.data();
-
-  if (data.ownerId !== ownerId) {
-    throw new Error(
-      "No tienes permiso para ver esta reserva."
-    );
-  }
-
-  return {
-    id: snapshot.id,
-    ...data
-  };
+  return snapshot.docs
+    .map((bookingDoc) => ({
+      id: bookingDoc.id,
+      ...bookingDoc.data()
+    }))
+    .sort(byNewest);
 }
 
 export async function createBooking(
@@ -633,7 +415,8 @@ export async function createBooking(
     people: bookingData.people || bookingData.personas || "",
     place: bookingData.place || bookingData.lugar || "",
     note: bookingData.note || bookingData.idea || "",
-    status: bookingData.status || "pendiente",
+    // Siempre entra como pendiente; las reglas también lo exigen.
+    status: "pendiente",
     createdAt: serverTimestamp(),
     updatedAt: serverTimestamp()
   };
@@ -730,17 +513,55 @@ export async function deleteBooking(
    PEDIDOS (US-06 / US-07)
 ========================= */
 
-export async function getOrders(ownerId) {
+/* Reservas en tiempo real. Devuelve la función para dejar de escuchar. */
+export function watchBookings(ownerId, onData, onError) {
+  if (!ownerId) throw new Error("No se recibió el ownerId.");
+  const q = query(collection(db, "bookings"), where("ownerId", "==", ownerId));
+  return onSnapshot(
+    q,
+    (snapshot) => {
+      onData(
+        snapshot.docs
+          .map((d) => ({ id: d.id, ...d.data({ serverTimestamps: "estimate" }) }))
+          .sort(byNewest)
+      );
+    },
+    onError
+  );
+}
+
+/* Más reciente primero. createdAt puede venir null mientras el servidor lo asigna. */
+function byNewest(a, b) {
+  const aTime = toDate(a.createdAt)?.getTime() || Date.now();
+  const bTime = toDate(b.createdAt)?.getTime() || Date.now();
+  return bTime - aTime;
+}
+
+/* Fecha del pedido: campo orderDate o, en pedidos antiguos, el día de createdAt. */
+export function orderDateOf(order) {
+  if (order?.orderDate) return order.orderDate;
+  const created = toDate(order?.createdAt);
+  return created ? todayLocal(0, created) : todayLocal();
+}
+
+/*
+ * Escucha los pedidos en tiempo real: los nuevos aparecen en el
+ * panel sin recargar. Devuelve la función para dejar de escuchar.
+ */
+export function watchOrders(ownerId, onData, onError) {
   if (!ownerId) throw new Error("No se recibió el ownerId.");
   const q = query(collection(db, "orders"), where("ownerId", "==", ownerId));
-  const snapshot = await getDocs(q);
-  return snapshot.docs
-    .map((d) => ({ id: d.id, ...d.data() }))
-    .sort((a, b) => {
-      const aTime = a.createdAt?.toMillis?.() || a.createdAt || 0;
-      const bTime = b.createdAt?.toMillis?.() || b.createdAt || 0;
-      return bTime - aTime;
-    });
+  return onSnapshot(
+    q,
+    (snapshot) => {
+      onData(
+        snapshot.docs
+          .map((d) => ({ id: d.id, ...d.data({ serverTimestamps: "estimate" }) }))
+          .sort(byNewest)
+      );
+    },
+    onError
+  );
 }
 
 export async function createOrder(ownerId, orderData) {
@@ -763,7 +584,8 @@ export async function createOrder(ownerId, orderData) {
       quantity: Number(item.quantity || 1)
     })),
     total: Number(orderData.total || 0),
-    deliveryTime: orderData.deliveryTime || "",
+    // Día del pedido (YYYY-MM-DD, hora local) para filtrar hoy / ayer / mañana.
+    orderDate: orderData.orderDate || todayLocal(),
     note: orderData.note || "",
     paymentMethod: orderData.paymentMethod || "Efectivo",
     status: "nuevo",

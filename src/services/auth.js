@@ -1,31 +1,11 @@
 import {
-  createUserWithEmailAndPassword,
   signInWithEmailAndPassword,
   signOut,
   onAuthStateChanged
 } from "firebase/auth";
 
 import { auth, db } from "./firebase";
-import { doc, getDoc, setDoc } from "firebase/firestore";
-
-export async function registerUser(name, email, password) {
-  const credential = await createUserWithEmailAndPassword(
-    auth,
-    email,
-    password
-  );
-
-  const user = credential.user;
-
-  await setDoc(doc(db, "users", user.uid), {
-    name,
-    email,
-    role: "owner",
-    createdAt: new Date()
-  });
-
-  return user;
-}
+import { doc, getDoc } from "firebase/firestore";
 
 export async function loginUser(email, password) {
   const credential = await signInWithEmailAndPassword(

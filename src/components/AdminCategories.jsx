@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { FiEdit2, FiPause, FiPlay, FiPlus, FiTrash2 } from 'react-icons/fi'
-import { Modal } from './ui'
+import { Modal, useConfirm } from './ui'
 import { DEFAULT_CATEGORY_META, getCategoryList, makeId, normalizeCategories, slugify } from '../utils/menu'
 import { money } from '../lib/data'
 
@@ -11,6 +11,7 @@ export default function AdminCategories({ categories, categoryMeta, onChange, on
   const [active, setActive] = useState(null)
   const [editing, setEditing] = useState(null)
   const [newCategory, setNewCategory] = useState(null)
+  const [confirm, confirmUI] = useConfirm()
 
   const cats = normalizeCategories(categories, undefined, categoryMeta)
   const list = getCategoryList(categoryMeta, cats)
@@ -39,8 +40,8 @@ export default function AdminCategories({ categories, categoryMeta, onChange, on
     setEditing(null)
   }
 
-  function removeOption(index) {
-    if (!window.confirm('¿Eliminar esta opción?')) return
+  async function removeOption(index) {
+    if (!(await confirm('¿Eliminar esta opción del menú?', { title: 'Eliminar opción' }))) return
     commit({ ...cats, [currentKey]: options.filter((_, i) => i !== index) })
   }
 
@@ -51,9 +52,9 @@ export default function AdminCategories({ categories, categoryMeta, onChange, on
     })
   }
 
-  function removeCategory(key) {
+  async function removeCategory(key) {
     const category = list.find((c) => c.key === key)
-    if (!window.confirm(`¿Eliminar la categoría "${category?.label || key}" y todas sus opciones?`)) return
+    if (!(await confirm(`¿Eliminar la categoría "${category?.label || key}" y todas sus opciones?`, { title: 'Eliminar categoría' }))) return
 
     const nextMeta = (Array.isArray(categoryMeta) ? categoryMeta : [])
       .map((c) => c?.key === key ? { ...c, deleted: true } : c)
@@ -184,6 +185,7 @@ export default function AdminCategories({ categories, categoryMeta, onChange, on
           </div>
         </Modal>
       )}
+      {confirmUI}
     </section>
   )
 }

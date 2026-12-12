@@ -4,6 +4,7 @@ import { Modal } from './ui'
 import { canDeleteAssets, cloudinaryStatus, deleteAsset, uploadImage } from '../services/cloudinary'
 import { addMenuImage, removeMenuImage } from '../services/firestore'
 import { makeId } from '../utils/menu'
+import { cdnImage } from '../lib/data'
 
 export default function AdminImages({ ownerId, menuMeta, setMenuMeta, onDirty, onNotice }) {
   const [file, setFile] = useState(null)
@@ -85,7 +86,7 @@ export default function AdminImages({ ownerId, menuMeta, setMenuMeta, onDirty, o
         <div className="mt-5 grid gap-4 sm:grid-cols-3 md:grid-cols-4">
           {images.map((image) => (
             <div key={image.id} className="card overflow-hidden">
-              <img src={image.url} alt={image.name || 'Imagen del menú'} className="aspect-[4/3] w-full object-cover" />
+              <img src={cdnImage(image.url, 500)} loading="lazy" alt={image.name || 'Imagen del menú'} className="aspect-[4/3] w-full object-cover" />
               <div className="flex items-center justify-between gap-2 p-3">
                 <span className="min-w-0 truncate text-[11px] text-muted">{image.name}</span>
                 <button type="button" aria-label="Eliminar imagen" onClick={() => setPending(image)} className="text-red-700"><FiTrash2 /></button>

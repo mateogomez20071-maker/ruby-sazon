@@ -1,5 +1,7 @@
 import { useState } from 'react'
 import { FiImage, FiX } from 'react-icons/fi'
+import { useEscape } from './ui'
+import { cdnImage } from '../lib/data'
 
 const urlOf = (image) => {
   if (typeof image === 'string') return image
@@ -32,29 +34,34 @@ export default function PublicGallery({ images }) {
             className="card overflow-hidden text-left transition hover:shadow-lg"
             aria-label={`Ampliar ${image.name}`}
           >
-            <img src={image.url} alt={image.name} className="aspect-[4/3] w-full object-cover" />
+            <img src={cdnImage(image.url, 800)} alt={image.name} loading="lazy" decoding="async" className="aspect-[4/3] w-full object-cover" />
           </button>
         ))}
       </div>
 
-      {selected && (
-        <div
-          className="fixed inset-0 z-50 grid place-items-center bg-black/85 p-4"
-          onMouseDown={(e) => { if (e.target === e.currentTarget) setSelected(null) }}
-          role="dialog"
-          aria-modal="true"
-          aria-label={selected.name}
-        >
-          <button
-            type="button"
-            onClick={() => setSelected(null)}
-            aria-label="Cerrar"
-            className="absolute right-5 top-5 rounded-full bg-white/10 p-2 text-white hover:bg-white/20"
-          ><FiX size={22} /></button>
-          <img src={selected.url} alt={selected.name} className="max-h-[80vh] max-w-full rounded-lg object-contain" />
-          <p className="mt-3 text-xs text-white/80">{selected.name}</p>
-        </div>
-      )}
+      {selected && <Lightbox image={selected} onClose={() => setSelected(null)} />}
     </section>
+  )
+}
+
+function Lightbox({ image, onClose }) {
+  useEscape(onClose)
+  return (
+    <div
+      className="fixed inset-0 z-50 grid place-items-center bg-black/85 p-4"
+      onMouseDown={(e) => { if (e.target === e.currentTarget) onClose() }}
+      role="dialog"
+      aria-modal="true"
+      aria-label={image.name}
+    >
+      <button
+        type="button"
+        onClick={onClose}
+        aria-label="Cerrar"
+        className="absolute right-5 top-5 rounded-full bg-white/10 p-2 text-white hover:bg-white/20"
+      ><FiX size={22} /></button>
+      <img src={cdnImage(image.url, 1600)} alt={image.name} className="max-h-[80vh] max-w-full rounded-lg object-contain" />
+      <p className="mt-3 text-xs text-white/80">{image.name}</p>
+    </div>
   )
 }

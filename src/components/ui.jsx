@@ -1,13 +1,13 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { FiArrowUpRight, FiMenu, FiX, FiImage } from 'react-icons/fi'
 import { waLink } from '../lib/data'
 
 export const Arrow = () => <FiArrowUpRight aria-hidden className="shrink-0" />
 
-export function Photo({ src, alt, className = '' }) {
+export function Photo({ src, alt, className = '', priority = false, width, height }) {
   const [ok, setOk] = useState(true)
   return ok
-    ? <img src={src} alt={alt} loading="lazy" onError={() => setOk(false)} className={'object-cover ' + className} />
+    ? <img src={src} alt={alt} width={width} height={height} loading={priority ? 'eager' : 'lazy'} fetchPriority={priority ? 'high' : 'auto'} decoding="async" onError={() => setOk(false)} className={'object-cover ' + className} />
     : <div role="img" aria-label={alt} className={'grid place-items-center bg-blush text-ruby/40 ' + className}><FiImage size={36} /></div>
 }
 
@@ -72,11 +72,31 @@ export function Field({ id, label, req, error, children }) {
 }
 
 export function Badge({ tone, children }) {
-  const t = { pendiente: 'bg-amber-100 text-amber-900', nuevo: 'bg-amber-100 text-amber-900', aceptada: 'bg-sage text-green-900', entregado: 'bg-sage text-green-900', cancelada: 'bg-rose-100 text-rose-900', cancelado: 'bg-rose-100 text-rose-900' }
+  const t = { pendiente: 'bg-amber-100 text-amber-900', nuevo: 'bg-amber-100 text-amber-900', preparando: 'bg-indigo-100 text-indigo-900', aceptada: 'bg-sage text-green-900', entregado: 'bg-sage text-green-900', cancelada: 'bg-rose-100 text-rose-900', cancelado: 'bg-rose-100 text-rose-900' }
   return <span className={`inline-block rounded-full px-3 py-1 text-[11px] font-semibold ${t[tone] || 'bg-blush'}`}>{children}</span>
 }
 
+/* Cierra con Escape. Si hay varias ventanas abiertas, solo la de arriba. */
+const escapeStack = []
+export function useEscape(onClose) {
+  const ref = useRef(onClose)
+  ref.current = onClose
+  useEffect(() => {
+    const entry = ref
+    escapeStack.push(entry)
+    const h = (e) => {
+      if (e.key === 'Escape' && escapeStack[escapeStack.length - 1] === entry) entry.current?.()
+    }
+    document.addEventListener('keydown', h)
+    return () => {
+      document.removeEventListener('keydown', h)
+      escapeStack.splice(escapeStack.indexOf(entry), 1)
+    }
+  }, [])
+}
+
 export function Modal({ title, children, onClose }) {
+  useEscape(onClose)
   return (
     <div className="fixed inset-0 z-50 grid place-items-center bg-black/50 p-4" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose() }}>
       <div className="card max-h-[90vh] w-full max-w-lg overflow-auto p-6 md:p-7" role="dialog" aria-modal="true" aria-label={title}>
@@ -88,6 +108,57 @@ export function Modal({ title, children, onClose }) {
       </div>
     </div>
   )
+}
+
+/* Panel lateral (se usa para el detalle de un pedido). */
+export function Drawer({ title, subtitle, children, footer, onClose, center = false }) {
+  useEscape(onClose)
+  return (
+    <div
+      className={`fixed inset-0 z-50 flex bg-black/40 ${center ? 'items-center justify-center p-4' : 'justify-end'}`}
+      onMouseDown={(e) => { if (e.target === e.currentTarget) onClose() }}
+    >
+      <aside
+        className={`flex w-full flex-col bg-white shadow-2xl ${center ? 'max-h-[90vh] max-w-2xl rounded-xl' : 'h-full max-w-md'}`}
+        role="dialog"
+        aria-modal="true"
+        aria-label={title}
+      >
+        <div className="flex items-start justify-between gap-4 border-b border-line px-6 py-5">
+          <div>
+            <h2 className="font-serif text-2xl text-ruby">{title}</h2>
+            {subtitle && <p className="mt-1 text-xs text-muted">{subtitle}</p>}
+          </div>
+          <button type="button" onClick={onClose} aria-label="Cerrar" className="rounded p-1 text-muted hover:bg-blush"><FiX size={20} /></button>
+        </div>
+        <div className="flex-1 overflow-y-auto px-6 py-5">{children}</div>
+        {footer && <div className="border-t border-line px-6 py-4">{footer}</div>}
+      </aside>
+    </div>
+  )
+}
+
+/*
+ * Confirmación con el Modal propio en lugar de window.confirm.
+ *   const [confirm, confirmUI] = useConfirm()
+ *   if (!(await confirm('¿Eliminar?'))) return
+ *   ...y renderizar {confirmUI}
+ */
+export function useConfirm() {
+  const [state, setState] = useState(null)
+  const confirm = (message, { title = 'Confirmar', okLabel = 'Eliminar' } = {}) =>
+    new Promise((resolve) => setState({ message, title, okLabel, resolve }))
+  const close = (value) => { state?.resolve(value); setState(null) }
+  const ui = state && (
+    <Modal title={state.title} onClose={() => close(false)}>
+      <p className="text-sm text-muted">{state.message}</p>
+      <div className="mt-5 flex justify-end gap-2">
+        <button type="button" className="btn btn-outline" onClick={() => close(false)}>Cancelar</button>
+        <button type="button" className="btn btn-danger" onClick={() => close(true)} autoFocus>{state.okLabel}</button>
+      </div>
+    </Modal>
+  )
+  return [confirm, ui]
 }
 
 export function Toast({ kind = 'ok', children }) {

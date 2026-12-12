@@ -9,6 +9,7 @@ Diseño basado en los mockups de Figma (Ruby Sazón), integrado con **Firebase A
 - React 19 + Vite 7
 - Tailwind CSS v4 (tema Ruby: `ruby`, `cream`, `sage`, `blush`)
 - React Icons
+- Tipografía: Lora (títulos) + Nunito Sans (texto), desde Google Fonts
 - Firebase Authentication + Cloud Firestore
 - Cloudinary (upload preset unsigned)
 - Google Analytics 4 (opcional)
@@ -47,7 +48,7 @@ VITE_CLOUDINARY_DELETE_URL=
 VITE_GA_ID=                   # opcional, G-XXXXXXXXXX
 ```
 
-> Si aún no configuras Firebase, la interfaz abre con datos de ejemplo y los módulos que consultan Firestore muestran un mensaje controlado. No queda en pantalla blanca.
+> Si aún no configuras Firebase, la interfaz abre igual y los módulos que consultan Firestore muestran un mensaje controlado. No queda en pantalla blanca.
 
 ## Estructura
 
@@ -60,13 +61,23 @@ src/
     Login.jsx             Acceso al panel con Firebase Auth
     admin/Admin.jsx       Dashboard, Menú CRUD, Pedidos, Reservas, Eventos, Inventario, Métricas
   components/
-    ui.jsx                Header, Footer, Field, Badge, Modal, Toast, Photo
-    PedidoModal.jsx       Formulario de pedido (US-06)
+    ui.jsx                Header, Footer, Field, Badge, Modal, Drawer, Toast, Photo, useConfirm
+    AdminOrders.jsx       Pedidos del panel: filtro por fecha, estado con un clic y detalle lateral
+    AdminBookings.jsx     Reservas: mismo formato que pedidos (estado con un clic + detalle lateral)
+    AdminEvents.jsx       CRUD de eventos: servicios de cocina y mobiliario, ingresos
+    AdminInventory.jsx    CRUD de inventario tipo hoja de cálculo (insumos, herramientas, mobiliario)
+    adminShared.jsx       Piezas comunes del panel: pastilla de estado, filtros, filas, detalle
+    AdminCategories.jsx   Categorías y opciones del menú
+    AdminImages.jsx       Galería del menú (Cloudinary)
+    PublicMenuBuilder.jsx «Arma tu menú» y envío del pedido
+    PublicGallery.jsx     Imágenes del menú en la vista pública
+  utils/menu.js           Normalización de categorías y opciones
   lib/data.js             WhatsApp, moneda, fechas, estados, router hash
   services/
     firebase.js           Configuración Firebase
     auth.js               Login / logout / observador de sesión
     firestore.js          dailyMenus, bookings, orders
+    ownerData.js          CRUD privado de events e inventory
     cloudinary.js         Subida de PDF e imágenes
 ```
 
@@ -81,8 +92,10 @@ src/
 
 - `users/{uid}` — perfil de la emprendedora
 - `dailyMenus/{ownerId}` — menú único (platos con `available`)
-- `bookings/{id}` — reservas (`pendiente | aceptada | cancelada`)
-- `orders/{id}` — pedidos (`nuevo | entregado | cancelado`)
+- `bookings/{id}` — reservas (`pendiente | aceptada | cancelada`). Siempre se crean como `pendiente`.
+- `events/{id}` — eventos programados (privado): `title`, `date`, `duration`, `responsible`, `services { mobiliario, cocina }`, `kitchen { arroz, proteina, ensalada, postre, nota }`, `furniture [{ itemId, code, name, quantity }]`, `description`, `income`.
+- `inventory/{id}` — inventario (privado): `type` (`insumos | herramientas | mobiliario`), `name`, y en herramientas y mobiliario `code` y `quantity`.
+- `orders/{id}` — pedidos (`nuevo | preparando | entregado | cancelado`) con `orderDate` (YYYY-MM-DD, hora local) para filtrar hoy / ayer / mañana. Los pedidos antiguos sin `orderDate` usan el día de `createdAt`.
 
 Aplicar reglas:
 
@@ -92,7 +105,9 @@ firebase deploy --only firestore:rules
 
 ## Imágenes
 
-Las fotos de la portada están en `public/img/`: `hero.png` (primera imagen) y `ruby.jpg` (segunda imagen), copiadas desde la carpeta `IMAGENES`. Si faltan, se muestra un marcador elegante.
+Las fotos de la portada están en `public/img/` en formato WebP optimizado: `hero.webp` (primera imagen) y `ruby.webp` (segunda imagen). Los originales siguen en la carpeta `IMAGENES`. Si faltan, se muestra un marcador elegante.
+
+Las imágenes subidas a Cloudinary se muestran con `f_auto,q_auto` y un ancho máximo, así pesan mucho menos.
 
 Además, la emprendedora puede subir fotos del menú desde el panel (**Imágenes del menú**) con Cloudinary. Se guardan en `images[]` del documento `dailyMenus/{ownerId}` y se muestran en la vista pública.
 
@@ -112,9 +127,11 @@ Build: `npm run build` · Publish: `dist` · Variables de entorno desde `.env.ex
 
 ## Módulos del panel
 
-- **Eventos:** vista informativa («Implementación a futuro»). Requiere tabla nueva, pestañas de eventos y apartados.
-- **Inventario:** vista con tres apartados — Insumos, Equipamiento y Mobiliario. Sin gestión de datos por ahora.
-- **Métricas:** resumen de ingresos, pedidos, reservas y tasa de aceptación (+ GA4 si se configura).
+- **Reservas:** en tiempo real. Clic en el estado: Pendiente → Aceptada → Cancelada. Clic en la fila: detalle completo con WhatsApp, cambio de estado y eliminar.
+- **Eventos:** crear, editar y eliminar eventos con título, fecha, duración, responsable, descripción e ingresos. Servicio de cocina (arroz, proteína, ensalada, postre y nota, todos opcionales) y de mobiliario (se elige del inventario; no deja asignar más unidades de las disponibles ese día, descontando otros eventos de la misma fecha).
+- **Inventario:** hoja de cálculo editable con tres apartados. Insumos: solo nombre. Herramientas y mobiliario: ID (automático y editable), producto y cantidad. El mobiliario muestra cuántas unidades están asignadas a eventos próximos.
+- **Pedidos:** se actualizan en tiempo real. Clic en el estado: Nuevo → Preparando → Entregado. Clic en la fila: detalle con WhatsApp, cambio de estado y eliminar.
+- **Métricas:** ingresos totales, por eventos (con gráfica por mes) y por pedidos entregados, pedidos, reservas y tasa de aceptación (+ GA4 si se configura).
 
 ## Orden del mensaje de reserva (WhatsApp)
 

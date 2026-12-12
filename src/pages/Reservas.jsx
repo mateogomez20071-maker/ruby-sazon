@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { FaWhatsapp } from 'react-icons/fa'
 import { Arrow, Field, Spinner, Toast } from '../components/ui'
-import { OWNER_ID, waLink, normalizePhone, COUNTRY_CODES } from '../lib/data'
+import { OWNER_ID, waLink, normalizePhone, COUNTRY_CODES, todayLocal } from '../lib/data'
 import { createBooking } from '../services/firestore'
 
 const init = {
@@ -114,7 +114,7 @@ export default function Reservas() {
               <Field id="whatsapp" label="WhatsApp" req error={errors.whatsapp}><input {...p('whatsapp')} type="tel" placeholder="Sin indicativo, ej. 3001234567" autoComplete="tel" /></Field>
               <Field id="correo" label="Correo electrónico" error={errors.correo}><input {...p('correo')} type="email" placeholder="tu@correo.com" autoComplete="email" /></Field>
               <Field id="servicio" label="Servicio" req error={errors.servicio}><select {...p('servicio')}>{servicios.map((s) => <option key={s}>{s}</option>)}</select></Field>
-              <Field id="fecha" label="Fecha del evento" req error={errors.fecha}><input {...p('fecha')} type="date" min={new Date().toISOString().slice(0, 10)} /></Field>
+              <Field id="fecha" label="Fecha del evento" req error={errors.fecha}><input {...p('fecha')} type="date" min={todayLocal()} /></Field>
               <Field id="hora" label="Horario aproximado" req error={errors.hora}><select {...p('hora')}><option value="">Selecciona una hora</option>{horas.map((h) => <option key={h}>{h}</option>)}</select></Field>
               <Field id="personas" label="Número de personas" req error={errors.personas}><input {...p('personas')} type="number" min="1" placeholder="Ej. 50 invitados" /></Field>
               <Field id="lugar" label="Lugar del evento" req error={errors.lugar}><input {...p('lugar')} placeholder="Ciudad o dirección" /></Field>

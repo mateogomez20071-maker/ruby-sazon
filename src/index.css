@@ -1,8 +1,9 @@
 @import "tailwindcss";
 
 @theme {
-  --font-sans: 'DM Sans', system-ui, sans-serif;
-  --font-serif: 'Playfair Display', Georgia, serif;
+  /* Cambia estas dos líneas para probar otra tipografía. */
+  --font-sans: 'Nunito Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-serif: 'Lora', Georgia, 'Times New Roman', serif;
   --color-ruby: #722b3b;
   --color-ruby-dark: #5a212e;
   --color-cream: #faf6ef;

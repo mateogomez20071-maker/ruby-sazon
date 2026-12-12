@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { FiCheck, FiSearch } from 'react-icons/fi'
 import { FaWhatsapp } from 'react-icons/fa'
 import { filterOptions, getCategoryList, normalizeCategories } from '../utils/menu'
-import { money, OWNER_ID, PAYMENT_METHODS, waLink } from '../lib/data'
+import { money, normalizePhone, OWNER_ID, PAYMENT_METHODS, waLink } from '../lib/data'
 import { createOrder } from '../services/firestore'
 import { Field, Spinner, Toast } from './ui'
 
@@ -91,6 +91,8 @@ export default function PublicMenuBuilder({ menu }) {
       const order = await createOrder(OWNER_ID, {
         ...customer,
         customerName: customer.customerName.trim(),
+        address: customer.address.trim(),
+        clientPhone: normalizePhone(customer.clientPhone),
         items: orderItems,
         total: totalPrice,
         note: note.trim()
@@ -112,8 +114,8 @@ export default function PublicMenuBuilder({ menu }) {
 
       {!kitchenOpen && (
         <div className="card mt-6 border-ruby p-6 text-center">
-          <h3 className="font-serif text-2xl text-ruby">Cocina cerrada temporalmente</h3>
-          <p className="mt-2 text-sm text-muted">En este momento no estamos tomando pedidos. Vuelve más tarde.</p>
+          <h3 className="font-serif text-2xl text-ruby">¡Lo sentimos!</h3>
+          <p className="mt-2 text-sm text-muted">Hoy nuestra cocina está cerrada, abrimos mañana nuevamente.</p>
         </div>
       )}
 
@@ -140,7 +142,7 @@ export default function PublicMenuBuilder({ menu }) {
                 <FiSearch className="text-muted" />
                 <input
                   type="search"
-                  value={queries[c.key]}
+                  value={queries[c.key] || ''}
                   onChange={(e) => setQueries((q) => ({ ...q, [c.key]: e.target.value }))}
                   placeholder={c.placeholder}
                   aria-label={`Buscar en ${c.label}`}
@@ -249,7 +251,7 @@ export default function PublicMenuBuilder({ menu }) {
         </form>
         ) : (
           <p className="mt-6 border-t border-line pt-5 text-sm text-muted">
-            No estamos tomando pedidos en este momento. Puedes seguir consultando el menú.
+            Hoy no estamos tomando pedidos. Puedes seguir consultando el menú y pedir mañana.
           </p>
         )}
       </div>

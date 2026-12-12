@@ -20,12 +20,12 @@ export default function Home() {
         </div>
         <p className="mt-6 text-[11px] text-muted">Preparado al día / Bajo pedido / Con amor</p>
       </div>
-      <Photo src="/img/hero.png" alt="Plato de res en salsa con arroz" className="aspect-[4/3] w-full rounded-tl-[3rem] rounded-tr-[6rem] rounded-b-md" />
+      <Photo src="/img/hero.webp" alt="Plato de res en salsa con arroz" priority width={1254} height={1254} className="aspect-[4/3] w-full rounded-tl-[3rem] rounded-tr-[6rem] rounded-b-md" />
     </section>
 
     <section className="bg-blush">
       <div className="mx-auto grid max-w-6xl items-center gap-10 px-5 py-14 md:grid-cols-2">
-        <Photo src="/img/ruby.jpg" alt="Ruby cocinando" className="aspect-[4/5] w-full max-w-md rounded-md" />
+        <Photo src="/img/ruby.webp" alt="Ruby cocinando" width={1000} height={1333} className="aspect-[4/5] w-full max-w-md rounded-md" />
         <div>
           <p className="eyebrow">De mi cocina a tu mesa</p>
           <h2 className="h2 mt-4">Soy Ruby.<br />El sazón es mi historia.</h2>

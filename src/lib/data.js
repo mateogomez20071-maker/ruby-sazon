@@ -42,9 +42,64 @@ export const fmtDate = (d) => {
   return date.toLocaleDateString('es-CO', { day: '2-digit', month: 'short' })
 }
 
+/* Fecha local (Colombia) en formato YYYY-MM-DD. toISOString usa UTC y
+ * después de las 7 p. m. devolvería el día siguiente. */
+export function todayLocal(offsetDays = 0, base = new Date()) {
+  const d = new Date(base)
+  d.setDate(d.getDate() + offsetDays)
+  const pad = (n) => String(n).padStart(2, '0')
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
+}
+
+/* Convierte un Timestamp de Firestore, Date o número a Date. */
+export function toDate(value) {
+  if (!value) return null
+  if (typeof value.toDate === 'function') return value.toDate()
+  const d = new Date(value)
+  return Number.isNaN(d.getTime()) ? null : d
+}
+
+/* "Hoy", "Ayer", "Mañana" o la fecha corta. */
+export function relativeDay(ymd) {
+  if (!ymd) return ''
+  if (ymd === todayLocal()) return 'Hoy'
+  if (ymd === todayLocal(-1)) return 'Ayer'
+  if (ymd === todayLocal(1)) return 'Mañana'
+  return fmtDate(ymd)
+}
+
+/* "hace 3 min", "hace 2 h", "hace 4 días". */
+export function timeAgo(value) {
+  const d = toDate(value)
+  if (!d) return 'hace un momento'
+  const min = Math.floor((Date.now() - d.getTime()) / 60000)
+  if (min < 1) return 'hace un momento'
+  if (min < 60) return `hace ${min} min`
+  const h = Math.floor(min / 60)
+  if (h < 24) return `hace ${h} h`
+  const days = Math.floor(h / 24)
+  return `hace ${days} ${days === 1 ? 'día' : 'días'}`
+}
+
 export const RES_ST = { pendiente: 'Pendiente', aceptada: 'Aceptada', cancelada: 'Cancelada' }
-export const PED_ST = { nuevo: 'Nuevo', entregado: 'Entregado', cancelado: 'Cancelado' }
+/* Flujo de la reserva al hacer clic en el estado. */
+export const RES_NEXT = { pendiente: 'aceptada', aceptada: 'cancelada', cancelada: 'pendiente' }
+export const RES_HINTS = { pendiente: 'Clic para aceptar', aceptada: 'Clic para cancelar', cancelada: 'Clic para reabrir' }
+/* Estados antiguos guardados con otros nombres. */
+export const normBookingStatus = (s) =>
+  s === 'pending' ? 'pendiente' : s === 'confirmada' || s === 'completada' ? 'aceptada' : s || 'pendiente'
+
+export const PED_ST = { nuevo: 'Nuevo', preparando: 'Preparando', entregado: 'Entregado', cancelado: 'Cancelado' }
+/* Flujo del pedido al hacer clic en el estado. */
+export const PED_NEXT = { nuevo: 'preparando', preparando: 'entregado', entregado: 'nuevo', cancelado: 'nuevo' }
 export const PAYMENT_METHODS = ['Efectivo', 'Transferencia', 'Pago al recibir']
+
+/* Imágenes de Cloudinary optimizadas (formato y calidad automáticos). */
+export function cdnImage(url, width = 800) {
+  if (!url || !url.includes('res.cloudinary.com') || !url.includes('/image/upload/')) return url
+  if (/\/image\/upload\/[^/]*(f_auto|q_auto)/.test(url)) return url
+  return url.replace('/image/upload/', `/image/upload/f_auto,q_auto,c_limit,w_${width}/`)
+}
 
 // Router mínimo basado en hash (compatible con Netlify sin _redirects)
 export const go = (p) => { location.hash = p }

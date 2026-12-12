@@ -12,6 +12,20 @@ service cloud.firestore {
       return isSignedIn() && resource.data.ownerId == request.auth.uid;
     }
 
+    /* Una actualización no puede pasar el documento a otro dueño. */
+    function ownerUnchanged() {
+      return request.resource.data.ownerId == resource.data.ownerId;
+    }
+
+    function isText(value, minSize, maxSize) {
+      return value is string && value.size() >= minSize && value.size() <= maxSize;
+    }
+
+    /* Campo opcional: si viene, debe ser texto de tamaño razonable. */
+    function optionalText(data, field, maxSize) {
+      return !(field in data) || isText(data[field], 0, maxSize);
+    }
+
     // =========================
     // USUARIOS
     // =========================
@@ -38,31 +52,95 @@ service cloud.firestore {
     // RESERVAS
     // =========================
     match /bookings/{bookingId} {
-      // Cualquier cliente puede crear una reserva.
-      allow create: if request.resource.data.ownerId is string &&
-        request.resource.data.ownerId.size() > 0 &&
-        request.resource.data.clientName is string &&
-        request.resource.data.clientName.size() > 0 &&
-        request.resource.data.date is string &&
-        request.resource.data.date.size() > 0;
+      // Cualquier cliente puede crear una reserva, solo con los campos
+      // esperados, textos de tamaño razonable y en estado "pendiente".
+      allow create: if request.resource.data.keys().hasOnly([
+          'ownerId', 'clientName', 'clientPhone', 'email', 'service', 'date',
+          'time', 'people', 'place', 'note', 'status', 'createdAt', 'updatedAt'
+        ]) &&
+        isText(request.resource.data.ownerId, 1, 128) &&
+        isText(request.resource.data.clientName, 1, 100) &&
+        isText(request.resource.data.date, 1, 20) &&
+        optionalText(request.resource.data, 'clientPhone', 30) &&
+        optionalText(request.resource.data, 'email', 120) &&
+        optionalText(request.resource.data, 'service', 100) &&
+        optionalText(request.resource.data, 'time', 30) &&
+        optionalText(request.resource.data, 'place', 200) &&
+        optionalText(request.resource.data, 'note', 1000) &&
+        request.resource.data.status == 'pendiente';
 
-      allow read, update, delete: if isDocOwner();
+      allow read, delete: if isDocOwner();
+      allow update: if isDocOwner() && ownerUnchanged();
     }
 
     // =========================
     // PEDIDOS
     // =========================
     match /orders/{orderId} {
-      // Cualquier cliente puede crear un pedido.
-      allow create: if request.resource.data.ownerId is string &&
-        request.resource.data.ownerId.size() > 0 &&
-        request.resource.data.customerName is string &&
-        request.resource.data.customerName.size() > 0 &&
+      // Cualquier cliente puede crear un pedido, siempre en estado "nuevo".
+      allow create: if request.resource.data.keys().hasOnly([
+          'ownerId', 'code', 'customerName', 'address', 'clientPhone', 'items',
+          'total', 'orderDate', 'deliveryTime', 'note', 'paymentMethod', 'status',
+          'createdAt', 'updatedAt'
+        ]) &&
+        isText(request.resource.data.ownerId, 1, 128) &&
+        isText(request.resource.data.customerName, 1, 100) &&
+        optionalText(request.resource.data, 'address', 200) &&
+        optionalText(request.resource.data, 'clientPhone', 30) &&
+        optionalText(request.resource.data, 'note', 500) &&
+        optionalText(request.resource.data, 'orderDate', 10) &&
         request.resource.data.items is list &&
         request.resource.data.items.size() > 0 &&
-        request.resource.data.status == "nuevo";
+        request.resource.data.items.size() <= 50 &&
+        request.resource.data.status == 'nuevo';
 
-      allow read, update, delete: if isDocOwner();
+      allow read, delete: if isDocOwner();
+      allow update: if isDocOwner() && ownerUnchanged();
+    }
+
+    // =========================
+    // EVENTOS (solo el dueño)
+    // =========================
+    match /events/{eventId} {
+      allow read, delete: if isDocOwner();
+
+      allow create: if isSignedIn() &&
+        request.resource.data.ownerId == request.auth.uid &&
+        validEvent(request.resource.data);
+
+      allow update: if isDocOwner() && ownerUnchanged() &&
+        validEvent(request.resource.data);
+    }
+
+    function validEvent(data) {
+      return isText(data.title, 1, 150) &&
+        isText(data.date, 10, 10) &&
+        optionalText(data, 'duration', 60) &&
+        optionalText(data, 'responsible', 100) &&
+        optionalText(data, 'description', 3000) &&
+        (!('income' in data) || (data.income is number && data.income >= 0)) &&
+        (!('furniture' in data) || (data.furniture is list && data.furniture.size() <= 200));
+    }
+
+    // =========================
+    // INVENTARIO (solo el dueño)
+    // =========================
+    match /inventory/{itemId} {
+      allow read, delete: if isDocOwner();
+
+      allow create: if isSignedIn() &&
+        request.resource.data.ownerId == request.auth.uid &&
+        validInventoryItem(request.resource.data);
+
+      allow update: if isDocOwner() && ownerUnchanged() &&
+        validInventoryItem(request.resource.data);
+    }
+
+    function validInventoryItem(data) {
+      return data.type in ['insumos', 'herramientas', 'mobiliario'] &&
+        isText(data.name, 1, 150) &&
+        optionalText(data, 'code', 30) &&
+        (!('quantity' in data) || (data.quantity is int && data.quantity >= 0));
     }
   }
 }
