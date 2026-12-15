@@ -88,6 +88,12 @@ src/
 - `#/reservas` reserva de eventos
 - `#/admin` acceso / panel (protegido por Firebase Auth)
 
+En el celular la navegación pública está en una barra inferior fija (Inicio, Menú, Reservas, WhatsApp) y el encabezado solo muestra el logo y «Pedir ahora». El acceso al panel está en el pie de página («Acceso administrador»).
+
+## Validación de formularios
+
+Los campos se limpian mientras se escribe (`src/lib/data.js`: `onlyDigits`, `onlyName`, `onlyDecimal`, `formatThousands`): teléfonos y cantidades solo aceptan números, los nombres solo letras, la duración de un evento solo horas (0,5 a 48) y los montos se muestran con puntos de miles. Cada campo de texto tiene un largo máximo acorde a `firestore.rules`.
+
 ## Firestore
 
 - `users/{uid}` — perfil de la emprendedora

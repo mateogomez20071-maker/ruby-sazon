@@ -15,8 +15,8 @@ export default function Home() {
         <h1 className="h1 mt-5">El sabor de casa, hecho extraordinario.</h1>
         <p className="mt-6 max-w-md text-muted">Menús que abrazan y eventos que se recuerdan. En Ruby Sazón llevamos nuestra tradición criolla a tu mesa, con un toque gourmet.</p>
         <div className="mt-8 flex flex-wrap gap-3">
-          <a href="#/menu" className="btn btn-primary">Explorar el menú <Arrow /></a>
-          <a href="#/reservas" className="btn btn-outline">Reservar un evento</a>
+          <a href="#/menu" className="btn btn-primary w-full sm:w-auto">Explorar el menú <Arrow /></a>
+          <a href="#/reservas" className="btn btn-outline w-full sm:w-auto">Reservar un evento</a>
         </div>
         <p className="mt-6 text-[11px] text-muted">Preparado al día / Bajo pedido / Con amor</p>
       </div>

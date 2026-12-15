@@ -1,7 +1,7 @@
 import { useMemo, useRef, useState } from 'react'
 import { FiPlus, FiSearch, FiTrash2 } from 'react-icons/fi'
 import { FilterChips } from './adminShared'
-import { toDate, todayLocal } from '../lib/data'
+import { onlyDigits, toDate, todayLocal } from '../lib/data'
 import { INVENTORY, createOwned, deleteOwned, saveErrorMessage, updateOwned } from '../services/ownerData'
 
 export const INVENTORY_TYPES = {
@@ -9,6 +9,11 @@ export const INVENTORY_TYPES = {
   herramientas: { label: 'Herramientas', prefix: 'HER', help: 'Utensilios y equipos de cocina con su cantidad.' },
   mobiliario: { label: 'Mobiliario', prefix: 'MOB', help: 'Lo que alquilas en los eventos. Estas cantidades limitan lo que se puede asignar a cada evento.' }
 }
+
+/* Limpieza de cada columna mientras se escribe. */
+const cleanCode = (v) => String(v).toUpperCase().replace(/[^A-Z0-9-]/g, '').slice(0, 20)
+const cleanName = (v) => String(v).slice(0, 150)
+const cleanQty = (v) => onlyDigits(v, 5).replace(/^0+(?=\d)/, '')
 
 /* Siguiente código libre: MOB-001, MOB-002… */
 export function nextCode(items, prefix) {
@@ -36,13 +41,13 @@ export function reservedUpcoming(events) {
  * Celda editable de la hoja. Guarda al salir de la celda o con Enter
  * (y baja a la fila siguiente, como en una hoja de cálculo). Escape deshace.
  */
-function Cell({ value, onCommit, type = 'text', placeholder, col, row, align = 'left', mono }) {
+function Cell({ value, onCommit, numeric = false, sanitize = (v) => v, maxLength, placeholder, col, row, align = 'left', mono }) {
   const [draft, setDraft] = useState(value ?? '')
   const [prev, setPrev] = useState(value)
   if (value !== prev) { setPrev(value); setDraft(value ?? '') }
 
   function commit() {
-    const v = type === 'number' ? draft : String(draft).trim()
+    const v = numeric ? draft : String(draft).trim()
     if (String(v) !== String(value ?? '')) onCommit(v, () => setDraft(value ?? ''))
   }
 
@@ -59,12 +64,12 @@ function Cell({ value, onCommit, type = 'text', placeholder, col, row, align = '
   return (
     <input
       data-sheet-cell={`${col}-${row}`}
-      type={type}
-      min={type === 'number' ? 0 : undefined}
-      step={type === 'number' ? 1 : undefined}
+      type="text"
+      inputMode={numeric ? 'numeric' : undefined}
+      maxLength={maxLength}
       value={draft}
       placeholder={placeholder}
-      onChange={(e) => setDraft(e.target.value)}
+      onChange={(e) => setDraft(sanitize(e.target.value))}
       onBlur={commit}
       onKeyDown={onKeyDown}
       aria-label={placeholder}
@@ -185,9 +190,9 @@ export default function AdminInventory({ items, setItems, events, ownerId, notif
           {rows.map((item, n) => (
             <tr key={item.id} className="group border-t border-line">
               <td className={`${cellBorder} bg-cream/60 px-2 text-center text-[11px] text-muted`}>{n + 1}</td>
-              {withQty && <td className={cellBorder}><Cell col="code" row={n} mono value={item.code} placeholder="ID" onCommit={(v, r) => save(item, 'code', v, r)} /></td>}
-              <td className={cellBorder}><Cell col="name" row={n} value={item.name} placeholder="Producto" onCommit={(v, r) => save(item, 'name', v, r)} /></td>
-              {withQty && <td className={cellBorder}><Cell col="qty" row={n} type="number" align="right" value={item.quantity ?? 0} placeholder="Cantidad" onCommit={(v, r) => save(item, 'quantity', v, r)} /></td>}
+              {withQty && <td className={cellBorder}><Cell col="code" row={n} mono sanitize={cleanCode} maxLength={20} value={item.code} placeholder="ID" onCommit={(v, r) => save(item, 'code', v, r)} /></td>}
+              <td className={cellBorder}><Cell col="name" row={n} sanitize={cleanName} maxLength={150} value={item.name} placeholder="Producto" onCommit={(v, r) => save(item, 'name', v, r)} /></td>
+              {withQty && <td className={cellBorder}><Cell col="qty" row={n} numeric sanitize={cleanQty} maxLength={5} align="right" value={item.quantity ?? 0} placeholder="Cantidad" onCommit={(v, r) => save(item, 'quantity', v, r)} /></td>}
               {type === 'mobiliario' && (
                 <td className={`${cellBorder} px-3 text-right text-xs ${reserved[item.id] > Number(item.quantity || 0) ? 'font-semibold text-red-700' : 'text-muted'}`}>
                   {reserved[item.id] || 0}
@@ -205,15 +210,15 @@ export default function AdminInventory({ items, setItems, events, ownerId, notif
               <td className={`${cellBorder} px-2 text-center text-ruby`}><FiPlus className="mx-auto" aria-hidden /></td>
               {withQty && (
                 <td className={cellBorder}>
-                  <input value={newRow.code} onChange={(e) => setNewRow((r) => ({ ...r, code: e.target.value }))} onKeyDown={onNewKey} placeholder={nextCode(ofType, conf.prefix)} aria-label="ID del nuevo producto (opcional)" className="w-full bg-transparent px-3 py-2.5 font-mono text-xs outline-none placeholder:text-muted/50 focus:bg-white focus:ring-2 focus:ring-inset focus:ring-ruby/40" />
+                  <input value={newRow.code} maxLength={20} onChange={(e) => setNewRow((r) => ({ ...r, code: cleanCode(e.target.value) }))} onKeyDown={onNewKey} placeholder={nextCode(ofType, conf.prefix)} aria-label="ID del nuevo producto (opcional)" className="w-full bg-transparent px-3 py-2.5 font-mono text-xs outline-none placeholder:text-muted/50 focus:bg-white focus:ring-2 focus:ring-inset focus:ring-ruby/40" />
                 </td>
               )}
               <td className={cellBorder}>
-                <input ref={newNameRef} value={newRow.name} onChange={(e) => setNewRow((r) => ({ ...r, name: e.target.value }))} onKeyDown={onNewKey} placeholder="Escribe un producto nuevo y presiona Enter…" aria-label="Nombre del nuevo producto" className="w-full bg-transparent px-3 py-2.5 text-sm outline-none placeholder:text-muted/60 focus:bg-white focus:ring-2 focus:ring-inset focus:ring-ruby/40" />
+                <input ref={newNameRef} value={newRow.name} maxLength={150} onChange={(e) => setNewRow((r) => ({ ...r, name: cleanName(e.target.value) }))} onKeyDown={onNewKey} placeholder="Escribe un producto nuevo y presiona Enter…" aria-label="Nombre del nuevo producto" className="w-full bg-transparent px-3 py-2.5 text-sm outline-none placeholder:text-muted/60 focus:bg-white focus:ring-2 focus:ring-inset focus:ring-ruby/40" />
               </td>
               {withQty && (
                 <td className={cellBorder}>
-                  <input type="number" min="0" step="1" value={newRow.quantity} onChange={(e) => setNewRow((r) => ({ ...r, quantity: e.target.value }))} onKeyDown={onNewKey} placeholder="0" aria-label="Cantidad del nuevo producto" className="w-full bg-transparent px-3 py-2.5 text-right text-sm outline-none placeholder:text-muted/50 focus:bg-white focus:ring-2 focus:ring-inset focus:ring-ruby/40" />
+                  <input type="text" inputMode="numeric" maxLength={5} value={newRow.quantity} onChange={(e) => setNewRow((r) => ({ ...r, quantity: cleanQty(e.target.value) }))} onKeyDown={onNewKey} placeholder="0" aria-label="Cantidad del nuevo producto" className="w-full bg-transparent px-3 py-2.5 text-right text-sm outline-none placeholder:text-muted/50 focus:bg-white focus:ring-2 focus:ring-inset focus:ring-ruby/40" />
                 </td>
               )}
               {type === 'mobiliario' && <td className={cellBorder} />}

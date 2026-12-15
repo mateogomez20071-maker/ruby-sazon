@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { FaWhatsapp } from 'react-icons/fa'
 import { Arrow, Field, Spinner, Toast } from '../components/ui'
-import { OWNER_ID, waLink, normalizePhone, COUNTRY_CODES, todayLocal } from '../lib/data'
+import { OWNER_ID, waLink, normalizePhone, COUNTRY_CODES, todayLocal, onlyDigits, onlyName, openWhatsApp } from '../lib/data'
 import { createBooking } from '../services/firestore'
 
 const init = {
@@ -33,8 +33,24 @@ export default function Reservas() {
   const [loading, setLoading] = useState(false)
   const [formError, setFormError] = useState('')
 
+  /* Limpia lo que no corresponde a cada campo mientras se escribe. */
+  const digitsFor = (code) => COUNTRY_CODES.find((c) => c.code === code)?.digits || 12
+  const clean = {
+    nombre: (v) => onlyName(v, 100),
+    whatsapp: (v) => onlyDigits(v, digitsFor(form.countryCode)),
+    personas: (v) => onlyDigits(v, 4).replace(/^0+/, ''),
+    correo: (v) => v.replace(/\s/g, '').slice(0, 120),
+    lugar: (v) => v.slice(0, 150),
+    idea: (v) => v.slice(0, 1000)
+  }
   const set = (k) => (e) => {
-    setForm((f) => ({ ...f, [k]: e.target.value }))
+    const value = clean[k] ? clean[k](e.target.value) : e.target.value
+    setForm((f) => ({
+      ...f,
+      [k]: value,
+      /* Al cambiar de país se recorta el número a sus dígitos. */
+      ...(k === 'countryCode' ? { whatsapp: onlyDigits(f.whatsapp, digitsFor(value)) } : {})
+    }))
     if (errors[k]) setErrors((er) => ({ ...er, [k]: '' }))
   }
   const p = (k) => ({
@@ -51,13 +67,16 @@ export default function Reservas() {
     }
     const er = {}
     required.forEach((k) => { if (!String(form[k]).trim()) er[k] = 'Este campo es obligatorio.' })
+    if (!er.nombre && form.nombre.trim().length < 3) er.nombre = 'Escribe tu nombre completo.'
+    if (!er.fecha && form.fecha < todayLocal()) er.fecha = 'La fecha no puede ser anterior a hoy.'
+    if (!er.lugar && form.lugar.trim().length < 3) er.lugar = 'Escribe la ciudad o dirección.'
     const country = COUNTRY_CODES.find((c) => c.code === form.countryCode)
     const fullPhone = normalizePhone(form.whatsapp, form.countryCode)
     if (!er.whatsapp && (!country || fullPhone.length !== country.code.length + country.digits)) {
       er.whatsapp = 'Revisa el número: debe tener la cantidad de dígitos del país seleccionado.'
     }
     if (form.correo && !/^\S+@\S+\.\S+$/.test(form.correo)) er.correo = 'Revisa el formato: nombre@correo.com'
-    if (!er.personas && Number(form.personas) < 1) er.personas = 'Indica un número de personas mayor a 0.'
+    if (!er.personas && (Number(form.personas) < 1 || Number(form.personas) > 2000)) er.personas = 'Indica entre 1 y 2000 personas.'
     setErrors(er)
     if (Object.keys(er).length) { document.getElementById(Object.keys(er)[0])?.focus(); return }
 
@@ -68,7 +87,7 @@ export default function Reservas() {
       const booking = await createBooking(OWNER_ID, cleanForm)
       const withCode = { ...cleanForm, code: booking.id.slice(-6) }
       setSent(withCode)
-      window.open(waLink(mensaje(withCode, booking.id.slice(-6))), '_blank', 'noopener,noreferrer')
+      openWhatsApp(waLink(mensaje(withCode, booking.id.slice(-6))))
     } catch (error) {
       console.error(error)
       setFormError(error?.message || 'No se pudo guardar la reserva. Inténtalo de nuevo.')
@@ -105,22 +124,22 @@ export default function Reservas() {
             <p className="mt-2 text-[11px] text-muted">Los campos con * son obligatorios.</p>
             {formError && <div className="mt-4"><Toast kind="error">{formError}</Toast></div>}
             <div className="mt-6 grid gap-5 sm:grid-cols-2">
-              <Field id="nombre" label="Nombre completo" req error={errors.nombre}><input {...p('nombre')} placeholder="¿Cómo te llamas?" autoComplete="name" /></Field>
+              <Field id="nombre" label="Nombre completo" req error={errors.nombre}><input {...p('nombre')} placeholder="¿Cómo te llamas?" autoComplete="name" maxLength={100} /></Field>
               <Field id="countryCode" label="País / indicativo" req>
                 <select {...p('countryCode')}>
                   {COUNTRY_CODES.map((c) => <option key={c.code} value={c.code}>{c.label}</option>)}
                 </select>
               </Field>
-              <Field id="whatsapp" label="WhatsApp" req error={errors.whatsapp}><input {...p('whatsapp')} type="tel" placeholder="Sin indicativo, ej. 3001234567" autoComplete="tel" /></Field>
-              <Field id="correo" label="Correo electrónico" error={errors.correo}><input {...p('correo')} type="email" placeholder="tu@correo.com" autoComplete="email" /></Field>
+              <Field id="whatsapp" label="WhatsApp" req error={errors.whatsapp}><input {...p('whatsapp')} type="tel" inputMode="numeric" placeholder="Sin indicativo, ej. 3001234567" autoComplete="tel-national" maxLength={digitsFor(form.countryCode)} /></Field>
+              <Field id="correo" label="Correo electrónico" error={errors.correo}><input {...p('correo')} type="email" inputMode="email" placeholder="tu@correo.com" autoComplete="email" maxLength={120} /></Field>
               <Field id="servicio" label="Servicio" req error={errors.servicio}><select {...p('servicio')}>{servicios.map((s) => <option key={s}>{s}</option>)}</select></Field>
               <Field id="fecha" label="Fecha del evento" req error={errors.fecha}><input {...p('fecha')} type="date" min={todayLocal()} /></Field>
               <Field id="hora" label="Horario aproximado" req error={errors.hora}><select {...p('hora')}><option value="">Selecciona una hora</option>{horas.map((h) => <option key={h}>{h}</option>)}</select></Field>
-              <Field id="personas" label="Número de personas" req error={errors.personas}><input {...p('personas')} type="number" min="1" placeholder="Ej. 50 invitados" /></Field>
-              <Field id="lugar" label="Lugar del evento" req error={errors.lugar}><input {...p('lugar')} placeholder="Ciudad o dirección" /></Field>
+              <Field id="personas" label="Número de personas" req error={errors.personas}><input {...p('personas')} type="text" inputMode="numeric" placeholder="Ej. 50" maxLength={4} /></Field>
+              <Field id="lugar" label="Lugar del evento" req error={errors.lugar}><input {...p('lugar')} placeholder="Ciudad o dirección" maxLength={150} autoComplete="street-address" /></Field>
             </div>
             <p className="mt-3 text-[11px] text-muted">El indicativo del país se agrega automáticamente a tu número.</p>
-            <div className="mt-5"><Field id="idea" label="¿Qué tienes en mente?"><textarea {...p('idea')} rows={3} placeholder="Tipo de celebración, platos favoritos, mobiliario o necesidades alimentarias…" /></Field></div>
+            <div className="mt-5"><Field id="idea" label="¿Qué tienes en mente?"><textarea {...p('idea')} rows={3} maxLength={1000} placeholder="Tipo de celebración, platos favoritos, mobiliario o necesidades alimentarias…" /><span className="mt-1 block text-right text-[10px] text-muted">{form.idea.length}/1000</span></Field></div>
             <p className="mt-5 text-[11px] text-muted">Al continuar, autorizas que Ruby Sazón te contacte para atender esta solicitud.</p>
             <button type="submit" disabled={loading} className="btn btn-primary mt-3 w-full">
               {loading ? <><Spinner /> Guardando…</> : <>Continuar por WhatsApp <Arrow /></>}

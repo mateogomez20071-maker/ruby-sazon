@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { FiEdit2, FiPause, FiPlay, FiPlus, FiTrash2 } from 'react-icons/fi'
 import { Modal, useConfirm } from './ui'
 import { DEFAULT_CATEGORY_META, getCategoryList, makeId, normalizeCategories, slugify } from '../utils/menu'
-import { money } from '../lib/data'
+import { formatThousands, money, onlyDigits } from '../lib/data'
 
 const blankOption = () => ({ name: '', description: '', price: '', available: true })
 const EMOJIS = ['🍚', '🥗', '🍗', '🍲', '🥘', '🍰', '🥤', '🍞', '🌮', '🍕', '🍽️']
@@ -152,9 +152,9 @@ export default function AdminCategories({ categories, categoryMeta, onChange, on
         <Modal title={editing.index !== undefined ? 'Editar opción' : 'Agregar opción'} onClose={() => setEditing(null)}>
           <div className="space-y-4">
             <p className="eyebrow !text-[9px]">{meta?.emoji} {meta?.label}</p>
-            <label className="block text-xs font-semibold">Nombre<input className="input mt-1 font-normal" value={editing.name} onChange={(e) => setEditing({ ...editing, name: e.target.value })} placeholder="Ej. Arroz especial" /></label>
-            <label className="block text-xs font-semibold">Descripción (opcional)<textarea rows="2" className="input mt-1 font-normal" value={editing.description} onChange={(e) => setEditing({ ...editing, description: e.target.value })} /></label>
-            <label className="block text-xs font-semibold">Precio (opcional)<input type="number" min="0" className="input mt-1 font-normal" value={editing.price} onChange={(e) => setEditing({ ...editing, price: e.target.value })} /></label>
+            <label className="block text-xs font-semibold">Nombre<input className="input mt-1 font-normal" maxLength={80} value={editing.name} onChange={(e) => setEditing({ ...editing, name: e.target.value.slice(0, 80) })} placeholder="Ej. Arroz especial" /></label>
+            <label className="block text-xs font-semibold">Descripción (opcional)<textarea rows="2" className="input mt-1 font-normal" maxLength={200} value={editing.description} onChange={(e) => setEditing({ ...editing, description: e.target.value.slice(0, 200) })} /></label>
+            <label className="block text-xs font-semibold">Precio (opcional)<span className="relative mt-1 block"><span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-sm font-normal text-muted">$</span><input type="text" inputMode="numeric" className="input !pl-7 font-normal" value={formatThousands(editing.price)} onChange={(e) => setEditing({ ...editing, price: onlyDigits(e.target.value, 7).replace(/^0+(?=\d)/, '') })} placeholder="0" /></span></label>
             <label className="flex items-center gap-2 text-xs"><input type="checkbox" checked={editing.available !== false} onChange={(e) => setEditing({ ...editing, available: e.target.checked })} className="accent-ruby" /> Disponible</label>
             <div className="flex justify-end gap-2">
               <button type="button" className="btn btn-outline" onClick={() => setEditing(null)}>Cancelar</button>
@@ -168,7 +168,7 @@ export default function AdminCategories({ categories, categoryMeta, onChange, on
         <Modal title="Agregar categoría" onClose={() => setNewCategory(null)}>
           <div className="space-y-4">
             <label className="block text-xs font-semibold">Nombre de la categoría
-              <input className="input mt-1 font-normal" value={newCategory.label} onChange={(e) => setNewCategory({ ...newCategory, label: e.target.value })} placeholder="Ej. Postres" autoFocus />
+              <input className="input mt-1 font-normal" maxLength={40} value={newCategory.label} onChange={(e) => setNewCategory({ ...newCategory, label: e.target.value.slice(0, 40) })} placeholder="Ej. Postres" autoFocus />
             </label>
             <div>
               <p className="mb-2 text-xs font-semibold">Icono</p>

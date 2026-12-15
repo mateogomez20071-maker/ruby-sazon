@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import { FiCheck, FiCoffee, FiLayout, FiMinus, FiPlus, FiSearch, FiTrash2 } from 'react-icons/fi'
 import { Drawer, useConfirm } from './ui'
 import { FilterChips, HeadRow, RowButton, SectionLabel } from './adminShared'
-import { fmtDate, money, relativeDay, todayLocal } from '../lib/data'
+import { fmtDate, formatThousands, money, onlyDecimal, onlyDigits, onlyName, relativeDay, todayLocal } from '../lib/data'
 import { EVENTS, createOwned, deleteOwned, saveErrorMessage, updateOwned } from '../services/ownerData'
 
 const KITCHEN_FIELDS = [
@@ -23,7 +23,19 @@ const FILTERS = [
   ['todos', 'Todos']
 ]
 
-const DURATIONS = ['2 horas', '3 horas', '4 horas', '5 horas', '6 horas', '8 horas', 'Todo el día', '2 días']
+/* Duración: solo horas (número). Se guarda el número y el texto para mostrar. */
+const MAX_HOURS = 48
+export const hoursText = (h) => {
+  const n = Number(h)
+  if (!n) return ''
+  return `${String(n).replace('.', ',')} ${n === 1 ? 'hora' : 'horas'}`
+}
+/* Eventos guardados antes con texto libre ("5 horas") → 5. */
+const hoursFrom = (e) => {
+  if (e.durationHours) return String(e.durationHours)
+  const n = parseFloat(String(e.duration || '').replace(',', '.'))
+  return Number.isFinite(n) && n > 0 ? String(n) : ''
+}
 
 function matches(filter, e) {
   const hoy = todayLocal()
@@ -210,7 +222,8 @@ function EventForm({ initial, isNew, events, currentId, furniture, onSave, onDel
     ...initial,
     services: { ...emptyEvent().services, ...initial.services },
     kitchen: { ...emptyEvent().kitchen, ...initial.kitchen },
-    income: initial.income === undefined || initial.income === null ? '' : initial.income
+    hours: hoursFrom(initial),
+    income: initial.income ? String(Math.round(Number(initial.income))) : ''
   }))
   const [errors, setErrors] = useState({})
   const [saving, setSaving] = useState(false)
@@ -248,7 +261,9 @@ function EventForm({ initial, isNew, events, currentId, furniture, onSave, onDel
     const errs = {}
     if (!form.title.trim()) errs.title = 'Escribe el título del evento.'
     if (!form.date) errs.date = 'Elige la fecha.'
-    if (form.income !== '' && (Number.isNaN(Number(form.income)) || Number(form.income) < 0)) errs.income = 'Escribe un valor válido.'
+    if (form.title.trim() && form.title.trim().length < 3) errs.title = 'El título debe tener al menos 3 caracteres.'
+    if (form.hours !== '' && (Number(form.hours) < 0.5 || Number(form.hours) > MAX_HOURS)) errs.hours = `Escribe entre 0,5 y ${MAX_HOURS} horas.`
+    if (form.income.length > 11) errs.income = 'El valor es demasiado alto.'
     if (form.services.mobiliario && over.length) errs.furniture = `No hay suficientes unidades de: ${over.map((i) => i.name).join(', ')}.`
     setErrors(errs)
     if (Object.keys(errs).length) {
@@ -263,7 +278,8 @@ function EventForm({ initial, isNew, events, currentId, furniture, onSave, onDel
     const failure = await onSave({
       title: form.title.trim(),
       date: form.date,
-      duration: form.duration.trim(),
+      duration: hoursText(form.hours),
+      durationHours: form.hours === '' ? 0 : Number(form.hours),
       responsible: form.responsible.trim(),
       services: { mobiliario: !!form.services.mobiliario, cocina: !!form.services.cocina },
       kitchen: form.services.cocina ? kitchen : {},
@@ -296,24 +312,27 @@ function EventForm({ initial, isNew, events, currentId, furniture, onSave, onDel
           <SectionLabel>Datos del evento</SectionLabel>
           <div>
             <label htmlFor="ev-title" className="mb-1.5 block text-xs font-semibold">Título del evento *</label>
-            <input id="ev-title" className="input" value={form.title} onChange={(e) => set({ title: e.target.value })} placeholder="Ej. Matrimonio Gómez – Salón Las Palmas" />
+            <input id="ev-title" className="input" maxLength={150} value={form.title} onChange={(e) => set({ title: e.target.value.slice(0, 150) })} placeholder="Ej. Matrimonio Gómez – Salón Las Palmas" />
             {err('title')}
           </div>
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid gap-3 sm:grid-cols-2">
             <div>
               <label htmlFor="ev-date" className="mb-1.5 block text-xs font-semibold">Fecha *</label>
-              <input id="ev-date" type="date" className="input" value={form.date} onChange={(e) => set({ date: e.target.value })} />
+              <input id="ev-date" type="date" className="input" min="2020-01-01" max={todayLocal(365 * 5)} value={form.date} onChange={(e) => set({ date: e.target.value })} />
               {err('date')}
             </div>
             <div>
-              <label htmlFor="ev-duration" className="mb-1.5 block text-xs font-semibold">Duración estimada</label>
-              <input id="ev-duration" list="ev-durations" className="input" value={form.duration} onChange={(e) => set({ duration: e.target.value })} placeholder="Ej. 5 horas" />
-              <datalist id="ev-durations">{DURATIONS.map((d) => <option key={d} value={d} />)}</datalist>
+              <label htmlFor="ev-hours" className="mb-1.5 block text-xs font-semibold">Duración estimada</label>
+              <div className="relative">
+                <input id="ev-hours" type="text" inputMode="decimal" className="input !pr-14" value={form.hours} onChange={(e) => set({ hours: onlyDecimal(e.target.value, 4) })} placeholder="Ej. 5" maxLength={4} aria-invalid={!!errors.hours} />
+                <span className="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 text-xs text-muted">horas</span>
+              </div>
+              {err('hours')}
             </div>
           </div>
           <div>
             <label htmlFor="ev-resp" className="mb-1.5 block text-xs font-semibold">Usuario responsable</label>
-            <input id="ev-resp" className="input" value={form.responsible} onChange={(e) => set({ responsible: e.target.value })} placeholder="¿Quién está a cargo?" />
+            <input id="ev-resp" className="input" maxLength={80} value={form.responsible} onChange={(e) => set({ responsible: onlyName(e.target.value, 80) })} placeholder="¿Quién está a cargo?" />
           </div>
         </section>
 
@@ -348,17 +367,17 @@ function EventForm({ initial, isNew, events, currentId, furniture, onSave, onDel
               <SectionLabel>Cocina</SectionLabel>
               <span className="text-[11px] text-muted">Opcional</span>
             </div>
-            <div className="mt-3 grid grid-cols-2 gap-3">
+            <div className="mt-3 grid gap-3 sm:grid-cols-2">
               {KITCHEN_FIELDS.map(([k, label]) => (
                 <div key={k}>
                   <label htmlFor={`ev-k-${k}`} className="mb-1 block text-[11px] font-semibold">{label}</label>
-                  <input id={`ev-k-${k}`} className="input !bg-white !py-2" value={form.kitchen[k]} onChange={(e) => setKitchen(k, e.target.value)} placeholder={`¿Qué ${label.toLowerCase()}?`} />
+                  <input id={`ev-k-${k}`} className="input !bg-white !py-2" maxLength={100} value={form.kitchen[k]} onChange={(e) => setKitchen(k, e.target.value.slice(0, 100))} placeholder={`¿Qué ${label.toLowerCase()}?`} />
                 </div>
               ))}
             </div>
             <div className="mt-3">
               <label htmlFor="ev-k-nota" className="mb-1 block text-[11px] font-semibold">Nota (otro tipo de plato)</label>
-              <textarea id="ev-k-nota" rows={2} className="input !bg-white !py-2" value={form.kitchen.nota} onChange={(e) => setKitchen('nota', e.target.value)} placeholder="Ej. Pasabocas, sopa, bebidas, opción vegetariana…" />
+              <textarea id="ev-k-nota" rows={2} className="input !bg-white !py-2" maxLength={500} value={form.kitchen.nota} onChange={(e) => setKitchen('nota', e.target.value.slice(0, 500))} placeholder="Ej. Pasabocas, sopa, bebidas, opción vegetariana…" />
             </div>
           </section>
         )}
@@ -400,12 +419,11 @@ function EventForm({ initial, isNew, events, currentId, furniture, onSave, onDel
                       <div className="flex items-center rounded-md border border-line">
                         <button type="button" onClick={() => setQty(item, qty - 1)} disabled={!qty} aria-label={`Quitar una unidad de ${item.name}`} className="p-2 text-muted hover:text-ruby disabled:opacity-30"><FiMinus size={13} /></button>
                         <input
-                          type="number"
-                          min="0"
-                          max={a.free}
+                          type="text"
+                          inputMode="numeric"
                           value={qty || ''}
                           placeholder="0"
-                          onChange={(e) => setQty(item, e.target.value)}
+                          onChange={(e) => setQty(item, onlyDigits(e.target.value, 4))}
                           aria-label={`Cantidad de ${item.name}`}
                           className={`w-12 bg-transparent py-1.5 text-center text-sm outline-none [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none ${exceeded ? 'font-semibold text-red-700' : ''}`}
                         />
@@ -432,16 +450,17 @@ function EventForm({ initial, isNew, events, currentId, furniture, onSave, onDel
           <SectionLabel>Detalles</SectionLabel>
           <div>
             <label htmlFor="ev-desc" className="mb-1.5 block text-xs font-semibold">Descripción</label>
-            <textarea id="ev-desc" rows={3} className="input" value={form.description} onChange={(e) => set({ description: e.target.value })} placeholder="Cliente, lugar, número de invitados, detalles importantes…" />
+            <textarea id="ev-desc" rows={3} className="input" maxLength={3000} value={form.description} onChange={(e) => set({ description: e.target.value.slice(0, 3000) })} placeholder="Cliente, lugar, número de invitados, detalles importantes…" />
+            <span className="mt-1 block text-right text-[10px] text-muted">{form.description.length}/3000</span>
           </div>
           <div>
             <label htmlFor="ev-income" className="mb-1.5 block text-xs font-semibold">Ingresos totales del evento</label>
             <div className="relative">
               <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-sm text-muted">$</span>
-              <input id="ev-income" type="number" min="0" step="1000" inputMode="numeric" className="input !pl-7" value={form.income} onChange={(e) => set({ income: e.target.value })} placeholder="0" />
+              <input id="ev-income" type="text" inputMode="numeric" className="input !pl-7" value={formatThousands(form.income)} onChange={(e) => set({ income: onlyDigits(e.target.value, 11).replace(/^0+(?=\d)/, '') })} placeholder="0" aria-invalid={!!errors.income} />
             </div>
             <p className="mt-1 text-[11px] text-muted">
-              {Number(form.income) > 0 ? `${money(Number(form.income))} · ` : ''}Se suma a los ingresos en Métricas.
+              Se suma a los ingresos en Métricas.
             </p>
             {err('income')}
           </div>

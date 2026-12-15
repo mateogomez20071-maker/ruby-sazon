@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useState } from 'react'
 import { useRoute, go, OWNER_ID } from './lib/data'
-import { Header, Footer } from './components/ui'
+import { Header, Footer, BottomNav } from './components/ui'
 import Home from './pages/Home'
 
 /*
@@ -75,9 +75,11 @@ export default function App() {
     '/login': <Login onLogin={() => go('/admin')} />
   }[route] || <Home />
 
-  return <>
+  /* En el celular se deja espacio abajo para la barra de navegación fija. */
+  return <div className="pb-[calc(4rem+env(safe-area-inset-bottom))] md:pb-0">
     <Header route={route} />
     <main><Suspense fallback={<p className="p-10 text-center text-sm text-muted">Cargando…</p>}>{page}</Suspense></main>
     <Footer />
-  </>
+    <BottomNav route={route} />
+  </div>
 }

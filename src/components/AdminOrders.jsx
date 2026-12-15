@@ -154,10 +154,11 @@ function OrderDrawer({ order: p, onClose, onStatus, onDelete }) {
       title={`Pedido ${p.code || ''}`}
       subtitle={`${relativeDay(p.ymd)} · ${hourOf(p)} · ${timeAgo(p.createdAt)}`}
       onClose={onClose}
+      center
       footer={
         <div className="flex flex-wrap gap-2">
           {p.clientPhone
-            ? <a href={waLinkTo(p.clientPhone, waMessage(p))} target="_blank" rel="noreferrer" className="btn btn-primary flex-1"><FaWhatsapp /> Escribir por WhatsApp</a>
+            ? <a href={waLinkTo(p.clientPhone, waMessage(p))} target="_blank" rel="noreferrer" className="btn btn-primary flex-1"><FaWhatsapp /> <span className="sm:hidden">WhatsApp</span><span className="hidden sm:inline">Escribir por WhatsApp</span></a>
             : <p className="flex-1 self-center text-[11px] text-muted">El cliente no dejó teléfono.</p>}
           <button type="button" onClick={onDelete} className="btn btn-danger"><FiTrash2 /> Eliminar</button>
         </div>

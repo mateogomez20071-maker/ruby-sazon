@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
-import { FiArrowUpRight, FiMenu, FiX, FiImage } from 'react-icons/fi'
+import { FiArrowUpRight, FiBookOpen, FiCalendar, FiHome, FiX, FiImage, FiLock } from 'react-icons/fi'
+import { FaWhatsapp } from 'react-icons/fa'
 import { waLink } from '../lib/data'
 
 export const Arrow = () => <FiArrowUpRight aria-hidden className="shrink-0" />
@@ -11,33 +12,60 @@ export function Photo({ src, alt, className = '', priority = false, width, heigh
     : <div role="img" aria-label={alt} className={'grid place-items-center bg-blush text-ruby/40 ' + className}><FiImage size={36} /></div>
 }
 
-function NavItems({ route, onClick }) {
-  const cls = (p) => `py-1 text-sm border-b-2 ${route === p ? 'border-ruby font-semibold text-ruby' : 'border-transparent hover:text-ruby'}`
-  return <>
-    {[['Inicio', '/'], ['Menú del día', '/menu'], ['Reservas', '/reservas']].map(([t, p]) =>
-      <a key={p} href={'#' + p} onClick={onClick} className={cls(p)}>{t}</a>)}
-    {/* Contacto: palabra interactiva que redirige al WhatsApp corporativo */}
-    <a href={waLink('Hola Ruby, quiero más información.')} target="_blank" rel="noreferrer" className={cls('x')}>Contacto</a>
-    <a href="#/admin" onClick={onClick} className="btn btn-outline !py-2 !text-[13px]">Panel admin</a>
-  </>
-}
+const NAV = [['Inicio', '/', FiHome], ['Menú del día', '/menu', FiBookOpen], ['Reservas', '/reservas', FiCalendar]]
+const CONTACT_URL = () => waLink('Hola Ruby, quiero más información.')
 
+/*
+ * Encabezado. En computador muestra el menú completo; en el celular
+ * solo el logo y el botón para pedir, y la navegación pasa a la barra
+ * inferior (como una app).
+ */
 export function Header({ route }) {
-  const [open, setOpen] = useState(false)
+  const link = (p) => `py-1 text-sm border-b-2 transition ${route === p ? 'border-ruby font-semibold text-ruby' : 'border-transparent hover:text-ruby'}`
   return (
     <header className="sticky top-0 z-30 border-b border-line bg-cream/95 backdrop-blur">
-      <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-5">
+      <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-4 px-5 md:h-16">
         <a href="#/" className="leading-none">
-          <span className="block font-serif text-2xl text-ruby">Ruby Sazón</span>
+          <span className="block font-serif text-xl text-ruby md:text-2xl">Ruby Sazón</span>
           <span className="text-[9px] uppercase tracking-[.2em] text-muted">Cocina con alma</span>
         </a>
-        <nav className="hidden items-center gap-7 md:flex"><NavItems route={route} /></nav>
-        <button className="md:hidden" aria-label="Menú" aria-expanded={open} onClick={() => setOpen(!open)}>
-          {open ? <FiX size={24} /> : <FiMenu size={24} />}
-        </button>
+        <nav className="hidden items-center gap-7 md:flex" aria-label="Principal">
+          {NAV.map(([t, p]) => <a key={p} href={'#' + p} className={link(p)} aria-current={route === p ? 'page' : undefined}>{t}</a>)}
+          <a href={CONTACT_URL()} target="_blank" rel="noreferrer" className={link('x')}>Contacto</a>
+          <a href="#/menu" className="btn btn-primary !py-2 !text-[13px]">Pedir ahora</a>
+        </nav>
+        {route !== '/menu' && (
+          <a href="#/menu" className="btn btn-primary !px-4 !py-2 !text-[13px] md:hidden">Pedir ahora</a>
+        )}
       </div>
-      {open && <nav className="flex flex-col items-start gap-4 border-t border-line px-5 py-5 md:hidden"><NavItems route={route} onClick={() => setOpen(false)} /></nav>}
     </header>
+  )
+}
+
+/* Barra inferior fija, solo en el celular. */
+export function BottomNav({ route }) {
+  const item = 'flex flex-1 flex-col items-center justify-center gap-0.5 py-2 text-[10px] font-semibold transition'
+  return (
+    <nav
+      aria-label="Navegación"
+      className="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-white/95 pb-[env(safe-area-inset-bottom)] shadow-[0_-4px_16px_rgba(0,0,0,.05)] backdrop-blur md:hidden"
+    >
+      <div className="flex h-16">
+        {NAV.map(([t, p, Icon]) => {
+          const active = route === p
+          return (
+            <a key={p} href={'#' + p} aria-current={active ? 'page' : undefined} className={`${item} ${active ? 'text-ruby' : 'text-muted'}`}>
+              <span className={`grid h-7 w-12 place-items-center rounded-full transition ${active ? 'bg-blush' : ''}`}><Icon size={19} /></span>
+              {t === 'Menú del día' ? 'Menú' : t}
+            </a>
+          )
+        })}
+        <a href={CONTACT_URL()} target="_blank" rel="noreferrer" className={`${item} text-muted`}>
+          <span className="grid h-7 w-12 place-items-center"><FaWhatsapp size={19} className="text-[#25D366]" /></span>
+          WhatsApp
+        </a>
+      </div>
+    </nav>
   )
 }
 
@@ -56,7 +84,10 @@ export function Footer() {
           <a href={waLink('Hola Ruby, quiero conversar.')} target="_blank" rel="noreferrer" className="text-white/85 hover:text-white">Conversemos</a>
         </div>
       </div>
-      <p className="mx-auto max-w-6xl border-t border-white/20 px-5 py-5 text-[11px] text-white/80">© 2026 Ruby Sazón. Cocina criolla &amp; eventos.</p>
+      <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 border-t border-white/20 px-5 py-5 text-[11px] text-white/80">
+        <p>© 2026 Ruby Sazón. Cocina criolla &amp; eventos.</p>
+        <a href="#/admin" className="inline-flex items-center gap-1.5 text-white/70 hover:text-white"><FiLock size={11} /> Acceso administrador</a>
+      </div>
     </footer>
   )
 }

@@ -238,13 +238,16 @@ export default function Admin({ ownerId, onLogout, userName, ownerWarning }) {
             <p className="mt-1 text-[9px] uppercase tracking-[.2em]">Administración</p>
           </div>
           <div className="flex gap-2">
-            <a href="#/" onClick={(e) => { if (menuDirty) { e.preventDefault(); leave(() => { location.hash = '/' }) } }} className="rounded border border-white/60 px-3 py-1.5 text-xs hover:bg-white/10"><span className="inline-flex items-center gap-1">Ver sitio <Arrow /></span></a>
+            <a href="#/" onClick={(e) => { if (menuDirty) { e.preventDefault(); leave(() => { location.hash = '/' }) } }} className="rounded border border-white/60 px-3 py-1.5 text-xs hover:bg-white/10"><span className="inline-flex items-center gap-1"><span className="hidden sm:inline">Ver sitio</span><span className="sm:hidden">Sitio</span> <Arrow /></span></a>
             <button onClick={logout} className="inline-flex items-center gap-1 rounded border border-white/60 px-3 py-1.5 text-xs hover:bg-white/10"><FiLogOut /> Salir</button>
           </div>
         </div>
-        <nav className="mx-auto flex max-w-6xl gap-1 overflow-x-auto px-5" aria-label="Secciones del panel">
+        <nav className="mx-auto flex max-w-6xl gap-1 overflow-x-auto px-5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" aria-label="Secciones del panel">
           {tabs.map(([k, t, Icon]) => (
-            <button key={k} onClick={() => setTab(k)} aria-current={tab === k ? 'page' : undefined} className={`inline-flex items-center gap-2 whitespace-nowrap border-b-2 px-4 py-3 text-sm ${tab === k ? 'border-white font-semibold' : 'border-transparent text-white/75 hover:text-white'}`}><Icon /> {t}</button>
+            <button
+              key={k}
+              onClick={(e) => { setTab(k); e.currentTarget.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' }) }}
+              aria-current={tab === k ? 'page' : undefined} className={`inline-flex items-center gap-2 whitespace-nowrap border-b-2 px-4 py-3 text-sm ${tab === k ? 'border-white font-semibold' : 'border-transparent text-white/75 hover:text-white'}`}><Icon /> {t}</button>
           ))}
         </nav>
       </header>

@@ -118,10 +118,11 @@ export default function AdminBookings({ reservas, events = [], setEstado, remove
         title={selected.clientName}
         subtitle={`Reserva recibida ${timeAgo(selected.createdAt)}`}
         onClose={() => setSelectedId(null)}
+        center
         footer={
           <div className="flex flex-wrap gap-2">
             {selected.clientPhone
-              ? <a href={waLinkTo(selected.clientPhone, waMessage(selected))} target="_blank" rel="noreferrer" className="btn btn-primary flex-1"><FaWhatsapp /> Escribir por WhatsApp</a>
+              ? <a href={waLinkTo(selected.clientPhone, waMessage(selected))} target="_blank" rel="noreferrer" className="btn btn-primary flex-1"><FaWhatsapp /> <span className="sm:hidden">WhatsApp</span><span className="hidden sm:inline">Escribir por WhatsApp</span></a>
               : <p className="flex-1 self-center text-[11px] text-muted">El cliente no dejó teléfono.</p>}
             <button type="button" onClick={() => handleDelete(selected)} className="btn btn-danger"><FiTrash2 /> Eliminar</button>
           </div>

@@ -113,3 +113,38 @@ export function useRoute() {
   }, [])
   return r
 }
+
+
+/* ---------- Restricciones de campos ----------
+ * Se aplican en cada onChange: lo que no corresponde ni siquiera
+ * alcanza a escribirse (letras en un teléfono, números en un nombre…).
+ */
+
+/* Solo dígitos, con un máximo de caracteres. */
+export const onlyDigits = (value, max = 15) => String(value ?? '').replace(/\D/g, '').slice(0, max)
+
+/* Nombres de personas: letras (con tildes y ñ), espacios, punto, apóstrofo y guion. */
+export const onlyName = (value, max = 80) =>
+  String(value ?? '').replace(/[^\p{L}\s'.-]/gu, '').replace(/\s{2,}/g, ' ').slice(0, max)
+
+/* Número decimal positivo (acepta coma o punto), ej. horas: "2,5" → "2.5". */
+export const onlyDecimal = (value, maxLength = 5) =>
+  String(value ?? '')
+    .replace(',', '.')
+    .replace(/[^\d.]/g, '')
+    .replace(/(\..*)\./g, '$1')
+    .replace(/^(\d*\.\d).*$/, '$1')
+    .slice(0, maxLength)
+
+/* Pesos con puntos de miles mientras se escribe: "2000000" → "2.000.000". */
+export const formatThousands = (digits) =>
+  String(digits ?? '').replace(/\D/g, '').replace(/\B(?=(\d{3})+(?!\d))/g, '.')
+
+/*
+ * Abre WhatsApp. En celulares window.open después de guardar en
+ * Firebase suele bloquearse; en ese caso se navega directamente.
+ */
+export function openWhatsApp(url) {
+  const win = window.open(url, '_blank', 'noopener,noreferrer')
+  if (!win) window.location.href = url
+}
