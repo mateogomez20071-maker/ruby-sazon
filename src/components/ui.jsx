@@ -16,12 +16,14 @@ const NAV = [['Inicio', '/', FiHome], ['Menú del día', '/menu', FiBookOpen], [
 const CONTACT_URL = () => waLink('Hola Ruby, quiero más información.')
 
 /*
- * Encabezado. En computador muestra el menú completo; en el celular
- * solo el logo y el botón para pedir, y la navegación pasa a la barra
- * inferior (como una app).
+ * Encabezado. En computador muestra el menú completo en una fila.
+ * En el celular: logo + «Pedir ahora» y, debajo, las secciones como
+ * pestañas. Va arriba (y no en una barra inferior) para que avisos
+ * del navegador o de Netlify en la parte de abajo no tapen nada.
  */
 export function Header({ route }) {
   const link = (p) => `py-1 text-sm border-b-2 transition ${route === p ? 'border-ruby font-semibold text-ruby' : 'border-transparent hover:text-ruby'}`
+  const tab = 'flex flex-1 flex-col items-center justify-center gap-0.5 rounded-lg py-1.5 text-[11px] font-semibold transition'
   return (
     <header className="sticky top-0 z-30 border-b border-line bg-cream/95 backdrop-blur">
       <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-4 px-5 md:h-16">
@@ -38,34 +40,24 @@ export function Header({ route }) {
           <a href="#/menu" className="btn btn-primary !px-4 !py-2 !text-[13px] md:hidden">Pedir ahora</a>
         )}
       </div>
-    </header>
-  )
-}
 
-/* Barra inferior fija, solo en el celular. */
-export function BottomNav({ route }) {
-  const item = 'flex flex-1 flex-col items-center justify-center gap-0.5 py-2 text-[10px] font-semibold transition'
-  return (
-    <nav
-      aria-label="Navegación"
-      className="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-white/95 pb-[env(safe-area-inset-bottom)] shadow-[0_-4px_16px_rgba(0,0,0,.05)] backdrop-blur md:hidden"
-    >
-      <div className="flex h-16">
+      {/* Pestañas del celular */}
+      <nav aria-label="Secciones" className="flex gap-1 px-3 pb-2 md:hidden">
         {NAV.map(([t, p, Icon]) => {
           const active = route === p
           return (
-            <a key={p} href={'#' + p} aria-current={active ? 'page' : undefined} className={`${item} ${active ? 'text-ruby' : 'text-muted'}`}>
-              <span className={`grid h-7 w-12 place-items-center rounded-full transition ${active ? 'bg-blush' : ''}`}><Icon size={19} /></span>
+            <a key={p} href={'#' + p} aria-current={active ? 'page' : undefined} className={`${tab} ${active ? 'bg-blush text-ruby' : 'text-muted'}`}>
+              <Icon size={18} />
               {t === 'Menú del día' ? 'Menú' : t}
             </a>
           )
         })}
-        <a href={CONTACT_URL()} target="_blank" rel="noreferrer" className={`${item} text-muted`}>
-          <span className="grid h-7 w-12 place-items-center"><FaWhatsapp size={19} className="text-[#25D366]" /></span>
+        <a href={CONTACT_URL()} target="_blank" rel="noreferrer" className={`${tab} text-muted`}>
+          <FaWhatsapp size={18} className="text-[#25D366]" />
           WhatsApp
         </a>
-      </div>
-    </nav>
+      </nav>
+    </header>
   )
 }
 

@@ -88,7 +88,7 @@ src/
 - `#/reservas` reserva de eventos
 - `#/admin` acceso / panel (protegido por Firebase Auth)
 
-En el celular la navegación pública está en una barra inferior fija (Inicio, Menú, Reservas, WhatsApp) y el encabezado solo muestra el logo y «Pedir ahora». El acceso al panel está en el pie de página («Acceso administrador»).
+En el celular la navegación pública va arriba, debajo del logo, como pestañas (Inicio, Menú, Reservas, WhatsApp), junto al botón «Pedir ahora». No se usa una barra inferior porque los avisos del navegador o de Netlify en la parte de abajo de la pantalla la tapaban. El acceso al panel está en el pie de página («Acceso administrador»).
 
 ## Validación de formularios
 

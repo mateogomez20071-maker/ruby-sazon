@@ -144,6 +144,24 @@ export default function PublicMenuBuilder({ menu }) {
         </div>
       )}
 
+      {/* Barra fija en el celular, justo debajo del encabezado: total y acceso al formulario. */}
+      {kitchenOpen && total > 0 && !formVisible && (
+        <div className="sticky top-[7.125rem] z-20 h-0 md:hidden">
+          <div className="pt-2">
+          <button
+            type="button"
+            onClick={() => document.getElementById('pm-resumen')?.scrollIntoView({ behavior: 'smooth' })}
+            className="flex w-full items-center justify-between rounded-xl bg-ruby px-4 py-2.5 text-left text-white shadow-lg shadow-ruby/30"
+          >
+            <span>
+              <span className="block text-[11px] text-white/80">{plural(total, 'plato elegido', 'platos elegidos')}</span>
+              <span className="block font-semibold">{money(totalPrice)}</span>
+            </span>
+            <span className="inline-flex items-center gap-1.5 text-sm font-semibold">Hacer pedido <FiChevronDown /></span>
+          </button>
+          </div>
+        </div>
+      )}
       <div className={`mt-8 grid gap-5 md:grid-cols-3 ${kitchenOpen ? '' : 'pointer-events-none opacity-60'}`}>
         {categoryList.map((c) => {
           const all = categories[c.key] || []
@@ -284,22 +302,6 @@ export default function PublicMenuBuilder({ menu }) {
         )}
       </div>
 
-      {/* Barra fija en el celular: total y acceso directo al formulario. */}
-      {kitchenOpen && total > 0 && !formVisible && (
-        <div className="fixed inset-x-0 bottom-[calc(4rem+env(safe-area-inset-bottom))] z-30 px-3 pb-2 md:hidden">
-          <button
-            type="button"
-            onClick={() => document.getElementById('pm-resumen')?.scrollIntoView({ behavior: 'smooth' })}
-            className="flex w-full items-center justify-between rounded-xl bg-ruby px-4 py-3 text-left text-white shadow-lg shadow-ruby/30"
-          >
-            <span>
-              <span className="block text-[11px] text-white/80">{plural(total, 'plato elegido', 'platos elegidos')}</span>
-              <span className="block font-semibold">{money(totalPrice)}</span>
-            </span>
-            <span className="inline-flex items-center gap-1.5 text-sm font-semibold">Hacer pedido <FiChevronDown /></span>
-          </button>
-        </div>
-      )}
     </section>
   )
 }
