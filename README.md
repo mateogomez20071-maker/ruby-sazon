@@ -137,7 +137,7 @@ Build: `npm run build` · Publish: `dist` · Variables de entorno desde `.env.ex
 - **Eventos:** crear, editar y eliminar eventos con título, fecha, duración, responsable, descripción e ingresos. Servicio de cocina (arroz, proteína, ensalada, postre y nota, todos opcionales) y de mobiliario (se elige del inventario; no deja asignar más unidades de las disponibles ese día, descontando otros eventos de la misma fecha).
 - **Inventario:** hoja de cálculo editable con tres apartados. Insumos: solo nombre. Herramientas y mobiliario: ID (automático y editable), producto y cantidad. El mobiliario muestra cuántas unidades están asignadas a eventos próximos.
 - **Pedidos:** se actualizan en tiempo real. Clic en el estado: Nuevo → Preparando → Entregado. Clic en la fila: detalle con WhatsApp, cambio de estado y eliminar.
-- **Métricas:** ingresos totales, por eventos (con gráfica por mes) y por pedidos entregados, pedidos, reservas y tasa de aceptación (+ GA4 si se configura).
+- **Métricas:** por mes, con flechas para ir al mes anterior o siguiente (los meses futuros muestran los eventos ya programados). Ingresos del mes (pedidos entregados + eventos) con comparación contra el mes anterior, conteos de pedidos, eventos y reservas, gráfica y detalle por semana (lunes a domingo), platos más pedidos y reservas por estado (+ GA4 si se configura).
 
 ## Orden del mensaje de reserva (WhatsApp)
 

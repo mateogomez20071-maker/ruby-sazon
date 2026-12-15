@@ -13,8 +13,9 @@ import { DEFAULT_CATEGORY_META, normalizeCategories } from '../../utils/menu'
 import AdminCategories from '../../components/AdminCategories'
 import AdminImages from '../../components/AdminImages'
 import AdminOrders from '../../components/AdminOrders'
+import AdminMetrics from '../../components/AdminMetrics'
 import AdminBookings from '../../components/AdminBookings'
-import AdminEvents, { eventIncome, eventFromBooking } from '../../components/AdminEvents'
+import AdminEvents, { eventFromBooking } from '../../components/AdminEvents'
 import AdminInventory from '../../components/AdminInventory'
 import { EVENTS, INVENTORY, createOwned, deleteOwned, listOwned, saveErrorMessage } from '../../services/ownerData'
 
@@ -270,7 +271,7 @@ export default function Admin({ ownerId, onLogout, userName, ownerWarning }) {
             />
           )}
           {tab === 'inventario' && <AdminInventory items={inventory} setItems={setInventory} {...{ events, ownerId, notify, confirm }} />}
-          {tab === 'metricas' && <Metricas {...{ reservas, pedidos, events }} />}
+          {tab === 'metricas' && <AdminMetrics {...{ reservas, pedidos, events }} />}
         </>}
       </main>
       {confirmUI}
@@ -477,54 +478,3 @@ function MenuCrud({ menuMeta, setMenuMeta, ownerId, confirm, onNotice, onDirtyCh
   </>
 }
 
-function Metricas({ reservas, pedidos, events }) {
-  const ingresos = pedidos.filter((p) => p.status === 'entregado').reduce((s, p) => s + Number(p.total || 0), 0)
-  const ingresosEventos = events.reduce((s, e) => s + eventIncome(e), 0)
-  const hoy = todayLocal()
-  const realizados = events.filter((e) => e.date <= hoy).length
-  /* Ingresos de eventos por mes (últimos 6 meses con movimiento). */
-  const porMes = Object.entries(events.reduce((m, e) => {
-    if (!eventIncome(e) || !e.date) return m
-    const k = e.date.slice(0, 7)
-    m[k] = (m[k] || 0) + eventIncome(e)
-    return m
-  }, {})).sort(([a], [b]) => a.localeCompare(b)).slice(-6)
-  const maxMes = Math.max(1, ...porMes.map(([, v]) => v))
-  const total = reservas.length || 1
-  const aceptadas = reservas.filter((r) => norm(r.status) === 'aceptada').length
-  const gaId = import.meta.env.VITE_GA_ID
-  return <>
-    <Title sub="Resumen de movimiento para medir qué tan rentable es el negocio.">Métricas</Title>
-    <div className="grid gap-4 md:grid-cols-3">
-      <Stat label="Ingresos totales" value={money(ingresos + ingresosEventos)} sub="Pedidos entregados + eventos" />
-      <Stat label="Ingresos por eventos" value={money(ingresosEventos)} sub={`${events.length} eventos · ${realizados} realizados`} />
-      <Stat label="Ingresos por pedidos" value={money(ingresos)} sub="Solo pedidos entregados" />
-    </div>
-    <div className="mt-4 grid gap-4 md:grid-cols-3">
-      <Stat label="Pedidos" value={pedidos.length} sub="Menú del día" />
-      <Stat label="Reservas" value={reservas.length} sub="Solicitudes recibidas" />
-      <Stat label="Tasa de aceptación" value={Math.round((aceptadas / total) * 100) + '%'} sub="Reservas aceptadas" />
-    </div>
-    {porMes.length > 0 && (
-      <div className="card mt-6 p-5">
-        <h3 className="font-serif text-xl text-ruby">Ingresos por eventos, por mes</h3>
-        <div className="mt-4 space-y-3">{porMes.map(([k, v]) => (
-          <div key={k} className="text-xs">
-            <div className="mb-1 flex justify-between"><span className="capitalize">{new Date(k + '-15').toLocaleDateString('es-CO', { month: 'long', year: 'numeric' })}</span><span className="font-semibold">{money(v)}</span></div>
-            <div className="h-2 rounded bg-blush"><div className="h-2 rounded bg-ruby" style={{ width: `${(v / maxMes) * 100}%` }} /></div>
-          </div>
-        ))}</div>
-      </div>
-    )}
-    <div className="card mt-6 p-5">
-      <h3 className="font-serif text-xl text-ruby">Reservas por estado</h3>
-      <div className="mt-4 space-y-3">{Object.entries(RES_ST).map(([k, v]) => { const n = reservas.filter((r) => norm(r.status) === k).length; return <div key={k} className="text-xs"><div className="mb-1 flex justify-between"><span>{v}</span><span>{n}</span></div><div className="h-2 rounded bg-blush"><div className="h-2 rounded bg-ruby" style={{ width: `${(n / total) * 100}%` }} /></div></div> })}</div>
-    </div>
-    {gaId && (
-      <div className="mt-6 rounded-lg bg-sage p-5 text-sm">
-        <h3 className="font-serif text-xl text-ruby">Google Analytics</h3>
-        <p className="mt-2 text-muted">Conectado con {gaId}. Consulta visitas, clics a WhatsApp y comportamiento en analytics.google.com.</p>
-      </div>
-    )}
-  </>
-}
