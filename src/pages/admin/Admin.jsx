@@ -34,7 +34,7 @@ const Title = ({ children, sub, action }) => (
     <div><h2 className="font-serif text-3xl text-ruby">{children}</h2>{sub && <p className="mt-1 text-xs text-muted">{sub}</p>}</div>{action}
   </div>
 )
-const Th = ({ children }) => <th className="px-4 py-3 text-left text-[10px] font-semibold uppercase tracking-wider text-ruby">{children}</th>
+const Th = ({ children }) => <th className="px-4 py-3 text-left text-[11px] font-semibold uppercase tracking-wider text-ruby">{children}</th>
 const Stat = ({ label, value, sub }) => <div className="card p-5"><p className="text-xs text-muted">{label}</p><p className="mt-2 font-serif text-4xl text-ruby">{value}</p><p className="mt-1 text-[11px] text-muted">{sub}</p></div>
 export default function Admin({ ownerId, onLogout, userName, ownerWarning }) {
   const [tab, setTab] = useState('inicio')
@@ -161,7 +161,7 @@ export default function Admin({ ownerId, onLogout, userName, ownerWarning }) {
       .forEach((r) => ensureEventFor(r))
   }, [loading, eventsReady, reservas, events])
 
-  async function changeBooking(id, status) {
+  async function changeBooking(id, status, { silent = false } = {}) {
     const before = reservas
     const booking = reservas.find((r) => r.id === id)
     const wasAccepted = norm(booking?.status) === 'aceptada'
@@ -172,6 +172,10 @@ export default function Admin({ ownerId, onLogout, userName, ownerWarning }) {
       setReservas(before)
       notify(e.message, 'error')
       return
+    }
+    if (!silent) {
+      const prev = norm(booking?.status)
+      offerUndo(`Reserva de ${booking?.clientName || 'cliente'}: ${RES_ST[status]}`, () => changeBooking(id, prev, { silent: true }))
     }
 
     if (status === 'aceptada') {
@@ -207,16 +211,39 @@ export default function Admin({ ownerId, onLogout, userName, ownerWarning }) {
     }
   }
 
-  async function changeOrder(id, estado) {
+  async function changeOrder(id, estado, { silent = false } = {}) {
     const before = pedidos
+    const order = pedidos.find((p) => p.id === id)
     setPedidos((l) => l.map((p) => p.id === id ? { ...p, status: estado } : p))
     try {
       await updateOrder(ownerId, id, { status: estado })
+      if (!silent) {
+        const prev = order?.status || 'nuevo'
+        offerUndo(`Pedido de ${order?.customerName || 'cliente'}: ${PED_ST[estado]}`, () => changeOrder(id, prev, { silent: true }))
+      }
     } catch (e) {
       setPedidos(before)
       notify(e.message, 'error')
     }
   }
+
+  /* «Deshacer» durante 5 segundos después de cambiar un estado con un toque. */
+  const [undo, setUndo] = useState(null)
+  function offerUndo(text, revert) { setUndo({ text, revert, at: Date.now() }) }
+  useEffect(() => {
+    if (!undo) return
+    const t = setTimeout(() => setUndo(null), 5000)
+    return () => clearTimeout(t)
+  }, [undo])
+
+  /* Pedidos nuevos: contador en la pestaña y en el título del navegador. */
+  const nuevos = pedidos.filter((p) => (p.status || 'nuevo') === 'nuevo').length
+  const pendientes = reservas.filter((r) => norm(r.status) === 'pendiente').length
+  useEffect(() => {
+    const base = 'Panel · Ruby Sazón'
+    document.title = nuevos ? `(${nuevos}) ${nuevos === 1 ? 'Pedido nuevo' : 'Pedidos nuevos'} · Ruby Sazón` : base
+    return () => { document.title = 'Ruby Sazón' }
+  }, [nuevos])
 
   async function removeOrder(id) {
     try {
@@ -236,7 +263,7 @@ export default function Admin({ ownerId, onLogout, userName, ownerWarning }) {
         <div className="mx-auto flex max-w-6xl items-center justify-between px-5 py-4">
           <div className="leading-none">
             <p className="font-serif text-2xl">Ruby Sazón</p>
-            <p className="mt-1 text-[9px] uppercase tracking-[.2em]">Administración</p>
+            <p className="mt-1 text-[11px] uppercase tracking-[.2em]">Administración</p>
           </div>
           <div className="flex gap-2">
             <a href="#/" onClick={(e) => { if (menuDirty) { e.preventDefault(); leave(() => { location.hash = '/' }) } }} className="rounded border border-white/60 px-3 py-1.5 text-xs hover:bg-white/10"><span className="inline-flex items-center gap-1"><span className="hidden sm:inline">Ver sitio</span><span className="sm:hidden">Sitio</span> <Arrow /></span></a>
@@ -248,14 +275,17 @@ export default function Admin({ ownerId, onLogout, userName, ownerWarning }) {
             <button
               key={k}
               onClick={(e) => { setTab(k); e.currentTarget.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' }) }}
-              aria-current={tab === k ? 'page' : undefined} className={`inline-flex items-center gap-2 whitespace-nowrap border-b-2 px-4 py-3 text-sm ${tab === k ? 'border-white font-semibold' : 'border-transparent text-white/75 hover:text-white'}`}><Icon /> {t}</button>
+              aria-current={tab === k ? 'page' : undefined} className={`inline-flex items-center gap-2 whitespace-nowrap border-b-2 px-4 py-3 text-sm ${tab === k ? 'border-white font-semibold' : 'border-transparent text-white/75 hover:text-white'}`}><Icon aria-hidden /> {t}
+              {k === 'pedidos' && nuevos > 0 && <span className="grid h-5 min-w-5 place-items-center rounded-full bg-white px-1.5 text-[11px] font-bold text-ruby" aria-label={`${nuevos} nuevos`}>{nuevos}</span>}
+              {k === 'reservas' && pendientes > 0 && <span className="grid h-5 min-w-5 place-items-center rounded-full bg-white/25 px-1.5 text-[11px] font-bold text-white" aria-label={`${pendientes} pendientes`}>{pendientes}</span>}
+            </button>
           ))}
         </nav>
       </header>
 
       <main className="mx-auto max-w-6xl px-5 py-10">
         {ownerWarning && <div className="mb-5"><Toast kind="error">{ownerWarning}</Toast></div>}
-        {notice && <div className="mb-5" role="status"><Toast kind={notice.kind}>{notice.text}</Toast></div>}
+        {notice && <div className="mb-5"><Toast kind={notice.kind}>{notice.text}</Toast></div>}
         {loading ? <div className="card p-10 text-center text-muted">Cargando información…</div> : <>
           {tab === 'inicio' && <Inicio {...{ menuMeta, reservas, pedidos, events, setTab }} userName={userName} />}
           {/* El editor del menú se mantiene montado para no perder cambios al cambiar de pestaña. */}
@@ -275,6 +305,14 @@ export default function Admin({ ownerId, onLogout, userName, ownerWarning }) {
         </>}
       </main>
       {confirmUI}
+      {undo && (
+        <div className="fixed inset-x-0 top-3 z-40 flex justify-center px-3" role="status">
+          <div className="flex w-full max-w-md items-center justify-between gap-3 rounded-lg bg-ink px-4 py-3 text-sm text-white shadow-lg">
+            <span className="min-w-0 truncate">{undo.text}</span>
+            <button type="button" onClick={() => { const u = undo; setUndo(null); u.revert() }} className="shrink-0 rounded-md px-3 py-1.5 font-semibold text-blush underline underline-offset-4 hover:bg-white/10">Deshacer</button>
+          </div>
+        </div>
+      )}
     </div>
   )
 }
@@ -284,8 +322,8 @@ function Inicio({ menuMeta, reservas, pedidos, events, setTab, userName }) {
   const opciones = Object.values(normalizeCategories(menuMeta?.categories, menuMeta?.items, menuMeta?.categoryMeta)).flat()
   const activos = opciones.filter((o) => o.available !== false)
   return <>
-    <p className="eyebrow">{new Date().toLocaleDateString('es-CO', { weekday: 'long', day: 'numeric', month: 'long' })}</p>
-    <h1 className="h1 mt-4">Buen día{userName ? `, ${userName.split(' ')[0]}` : ''}.</h1>
+    <p className="text-sm font-semibold capitalize text-muted">{new Date().toLocaleDateString('es-CO', { weekday: 'long', day: 'numeric', month: 'long' })}</p>
+    <h1 className="h1 mt-2">Buen día{userName ? `, ${userName.split(' ')[0]}` : ''}.</h1>
     <p className="mt-4 text-sm text-muted">Esto es lo que se está cocinando en tu emprendimiento.</p>
     <div className="mt-8 grid gap-4 md:grid-cols-4">
       <Stat label="Solicitudes pendientes" value={reservas.filter((r) => norm(r.status) === 'pendiente').length} sub="Por revisar y cotizar" />
@@ -309,7 +347,6 @@ function Inicio({ menuMeta, reservas, pedidos, events, setTab, userName }) {
 function MenuCrud({ menuMeta, setMenuMeta, ownerId, confirm, onNotice, onDirtyChange }) {
   const [dirty, setDirty] = useState(false)
   const [saving, setSaving] = useState(false)
-  const [pdfFile, setPdfFile] = useState(null)
   const [uploading, setUploading] = useState(false)
   const [cats, setCats] = useState(() => normalizeCategories(menuMeta?.categories, menuMeta?.items, menuMeta?.categoryMeta))
   const [categoryMeta, setCategoryMeta] = useState(() => menuMeta?.categoryMeta || DEFAULT_CATEGORY_META)
@@ -359,15 +396,15 @@ function MenuCrud({ menuMeta, setMenuMeta, ownerId, confirm, onNotice, onDirtyCh
     }
   }
 
-  async function upload() {
-    if (!pdfFile) return onNotice('Selecciona un archivo PDF.', 'error')
+  /* Se sube apenas se elige el archivo (antes eran dos pasos: elegir y subir). */
+  async function upload(file) {
+    if (!file) return
     setUploading(true)
     try {
-      const r = await uploadPdf(pdfFile, { publicId: menuMeta?.pdfPublicId || undefined })
+      const r = await uploadPdf(file, { publicId: menuMeta?.pdfPublicId || undefined })
       setMenuMeta((m) => ({ ...(m || {}), pdfUrl: r.url, pdfName: r.name, pdfSource: 'cloudinary', pdfPublicId: r.publicId }))
       setDirty(true)
-      setPdfFile(null)
-      onNotice('Carta subida. Guarda el menú para publicarla.')
+      onNotice('Carta subida. Presiona «Guardar menú» para publicarla.')
     } catch (e) {
       onNotice(e?.message || 'No se pudo subir la carta.', 'error')
     } finally {
@@ -376,7 +413,7 @@ function MenuCrud({ menuMeta, setMenuMeta, ownerId, confirm, onNotice, onDirtyCh
   }
 
   async function removePdf() {
-    if (!(await confirm('¿Quitar la carta en PDF del menú?', { title: 'Quitar carta', okLabel: 'Quitar' }))) return
+    if (!(await confirm('¿Quitar la carta del menú? Los clientes dejarán de verla.', { title: 'Quitar carta', okLabel: 'Quitar' }))) return
     try {
       if (menuMeta?.id) await clearMenuPdf(ownerId, menuMeta.id)
       setMenuMeta((m) => ({ ...(m || {}), pdfUrl: '', pdfName: '', pdfSource: '', pdfPublicId: '' }))
@@ -395,38 +432,35 @@ function MenuCrud({ menuMeta, setMenuMeta, ownerId, confirm, onNotice, onDirtyCh
     {!cloud.configured && (
       <div className="mb-4">
         <Toast kind="error">
-          Faltan variables de Cloudinary en el entorno: {cloud.missing.join(', ')}.
-          Configúralas en Netlify y vuelve a desplegar.
+          Todavía no se pueden subir la carta ni imágenes: falta terminar la configuración de la página. Avísale a quien administra el sitio.
         </Toast>
       </div>
     )}
 
     <div className="card mb-6 flex flex-wrap items-end gap-3 p-5">
       <div className="flex-1 min-w-[220px]">
-        <p className="eyebrow !text-[9px]">Carta en PDF (opcional)</p>
+        <h2 className="font-serif text-xl text-ruby">Carta del día <span className="font-sans text-xs font-normal text-muted">(opcional)</span></h2>
         {menuMeta?.pdfUrl
           ? <p className="mt-2 text-xs"><a className="font-semibold text-ruby underline" href={menuMeta.pdfUrl} target="_blank" rel="noreferrer">Ver carta actual</a></p>
           : <p className="mt-2 text-[11px] text-muted">Sube el flyer o la carta del día.</p>}
       </div>
-      <label className="inline-flex cursor-pointer items-center gap-2 rounded-md border border-ruby bg-white px-4 py-2 text-xs font-semibold text-ruby transition hover:bg-blush">
-        <FiUpload />
-        <span className="max-w-[180px] truncate">{pdfFile ? pdfFile.name : 'Seleccionar PDF'}</span>
+      <label className={`inline-flex min-h-10 cursor-pointer items-center gap-2 rounded-md bg-ruby px-4 py-2 text-xs font-semibold text-white transition hover:bg-ruby-dark focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-ruby ${uploading || !cloud.configured ? 'pointer-events-none opacity-60' : ''}`}>
+        {uploading ? <Spinner /> : <FiUpload aria-hidden />}
+        {uploading ? 'Subiendo carta…' : menuMeta?.pdfUrl ? 'Reemplazar carta' : 'Subir carta'}
         <input
           type="file"
           accept=".pdf,application/pdf"
-          onChange={(e) => setPdfFile(e.target.files?.[0] || null)}
+          disabled={uploading || !cloud.configured}
+          onChange={(e) => { upload(e.target.files?.[0]); e.target.value = '' }}
           className="sr-only"
-          aria-label="Seleccionar PDF"
         />
       </label>
-      <button type="button" onClick={upload} disabled={uploading || !cloud.configured} className="btn btn-primary !py-2 !text-xs"><FiUpload /> {uploading ? 'Subiendo…' : menuMeta?.pdfUrl ? 'Reemplazar carta' : 'Subir carta'}</button>
       {menuMeta?.pdfUrl && <button type="button" onClick={removePdf} className="btn btn-danger !py-2 !text-xs"><FiTrash2 /> Quitar</button>}
     </div>
 
     <div className="card mb-6 flex flex-wrap items-center justify-between gap-4 p-5">
       <div>
-        <p className="eyebrow !text-[9px]">Estado de la cocina</p>
-        <h2 className="mt-1 font-serif text-2xl text-ruby">
+        <h2 className="font-serif text-2xl text-ruby">
           {kitchenOpen ? 'La cocina está abierta' : 'La cocina está cerrada'}
         </h2>
         <p className="mt-1 text-[11px] text-muted">

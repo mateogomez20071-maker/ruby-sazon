@@ -136,15 +136,14 @@ async function send(
     data = await response.json();
   } catch {
     throw new Error(
-      "Cloudinary no devolvió una respuesta válida."
+      "No se pudo subir el archivo. Revisa tu conexión e inténtalo de nuevo."
     );
   }
 
   if (!response.ok || !data.secure_url) {
-    throw new Error(
-      data?.error?.message ||
-        "No se pudo completar la subida."
-    );
+    // El detalle técnico queda en la consola; a Ruby se le muestra un mensaje claro.
+    console.error("Cloudinary:", data?.error?.message || response.status);
+    throw new Error("No se pudo subir el archivo. Inténtalo de nuevo en un momento.");
   }
 
   return {
@@ -171,8 +170,9 @@ async function upload(file, options) {
   } = options;
 
   if (!isCloudinaryConfigured(preset)) {
+    console.warn("Cloudinary sin configurar: revisa VITE_CLOUDINARY_CLOUD_NAME y VITE_CLOUDINARY_UPLOAD_PRESET.");
     throw new Error(
-      "Cloudinary no está configurado. Revisa VITE_CLOUDINARY_CLOUD_NAME y VITE_CLOUDINARY_UPLOAD_PRESET."
+      "Todavía no se pueden subir archivos: falta terminar la configuración de la página."
     );
   }
 

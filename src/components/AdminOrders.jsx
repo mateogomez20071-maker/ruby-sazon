@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import { FiTrash2, FiMapPin, FiPhone, FiCreditCard, FiUser, FiFileText } from 'react-icons/fi'
 import { FaWhatsapp } from 'react-icons/fa'
 import { Drawer, Toast, useConfirm } from './ui'
-import { FilterChips, HeadRow, InfoList, RowButton, SectionLabel, StatusPicker, StatusPill, useMinuteTick } from './adminShared'
+import { FilterChips, HeadRow, InfoList, MobileCard, RowButton, SectionLabel, StatusPicker, StatusPill, useMinuteTick } from './adminShared'
 import { PED_ST, PED_NEXT, money, relativeDay, timeAgo, toDate, todayLocal, waLinkTo } from '../lib/data'
 import { orderDateOf } from '../services/firestore'
 
@@ -80,7 +80,41 @@ export default function AdminOrders({ pedidos, setEstado, remove, error }) {
       options={FILTERS.filter(([k]) => k === 'todos' || k === 'hoy' || counts[k] > 0).map(([k, label]) => [k, label, counts[k]])}
     />
 
-    <div className="card overflow-x-auto">
+    {/* Celular: tarjetas con el estado siempre visible */}
+    <ul className="space-y-3 md:hidden">
+      {visible.map((p) => {
+        const status = statusOf(p)
+        const done = status === 'entregado' || status === 'cancelado'
+        return (
+          <MobileCard
+            key={p.id}
+            onOpen={() => setSelectedId(p.id)}
+            label={`Ver pedido de ${p.customerName}`}
+            muted={done}
+            side={<>
+              <StatusPill
+                status={status}
+                labels={PED_ST}
+                hint={HINTS[status]}
+                showArrow={status === 'nuevo' || status === 'preparando'}
+                next={{ label: PED_ST[PED_NEXT[status]], onClick: () => advance(p) }}
+              />
+              <span className="text-[11px] text-muted">{HINTS[status]}</span>
+            </>}
+          >
+            <span className="flex items-baseline justify-between gap-2">
+              <span className="truncate font-semibold text-ink">{p.customerName}</span>
+              <span className="shrink-0 font-semibold tabular-nums text-ink">{money(p.total)}</span>
+            </span>
+            <span className="mt-1 block truncate text-sm text-ink/80">{itemsText(p)}</span>
+            <span className="mt-1 block text-[11px] text-muted">{relativeDay(p.ymd)} · {hourOf(p)} · {timeAgo(p.createdAt)}</span>
+          </MobileCard>
+        )
+      })}
+      {!visible.length && <li className="card p-6 text-center text-sm text-muted">{pedidos.length ? 'No hay pedidos para este filtro.' : 'Aún no hay pedidos.'}</li>}
+    </ul>
+
+    <div className="card hidden overflow-x-auto md:block">
       <table className="w-full text-sm">
         <HeadRow columns={[['Fecha'], ['Cliente'], ['Pedido'], ['Total', 'right'], ['Estado', 'center']]} />
         <tbody>
@@ -113,7 +147,7 @@ export default function AdminOrders({ pedidos, setEstado, remove, error }) {
                     showArrow={status === 'nuevo' || status === 'preparando'}
                     next={{ label: PED_ST[PED_NEXT[status]], onClick: () => advance(p) }}
                   />
-                  <span className="mt-1 block text-[10px] text-muted">{HINTS[status]}</span>
+                  <span className="mt-1 block text-[11px] text-muted">{HINTS[status]}</span>
                 </td>
               </RowButton>
             )

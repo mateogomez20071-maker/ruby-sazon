@@ -29,7 +29,7 @@ export function Header({ route }) {
       <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-4 px-5 md:h-16">
         <a href="#/" className="leading-none">
           <span className="block font-serif text-xl text-ruby md:text-2xl">Ruby Sazón</span>
-          <span className="text-[9px] uppercase tracking-[.2em] text-muted">Cocina con alma</span>
+          <span className="text-[11px] uppercase tracking-[.2em] text-muted">Cocina con alma</span>
         </a>
         <nav className="hidden items-center gap-7 md:flex" aria-label="Principal">
           {NAV.map(([t, p]) => <a key={p} href={'#' + p} className={link(p)} aria-current={route === p ? 'page' : undefined}>{t}</a>)}
@@ -70,7 +70,7 @@ export function Footer() {
           <p className="mt-1 text-xs text-white/80">Raíces criollas. Momentos para compartir.</p>
         </div>
         <div className="flex flex-col gap-2 text-sm md:items-end">
-          <p className="text-[10px] font-semibold uppercase tracking-[.18em]">Hecho con cariño</p>
+          <p className="text-[11px] font-semibold uppercase tracking-[.18em]">Hecho con cariño</p>
           <a href="#/menu" className="text-white/85 hover:text-white">Ver el menú del día</a>
           <a href="#/reservas" className="text-white/85 hover:text-white">Planea tu evento</a>
           <a href={waLink('Hola Ruby, quiero conversar.')} target="_blank" rel="noreferrer" className="text-white/85 hover:text-white">Conversemos</a>
@@ -95,7 +95,7 @@ export function Field({ id, label, req, error, children }) {
 }
 
 export function Badge({ tone, children }) {
-  const t = { pendiente: 'bg-amber-100 text-amber-900', nuevo: 'bg-amber-100 text-amber-900', preparando: 'bg-indigo-100 text-indigo-900', aceptada: 'bg-sage text-green-900', entregado: 'bg-sage text-green-900', cancelada: 'bg-rose-100 text-rose-900', cancelado: 'bg-rose-100 text-rose-900' }
+  const t = { pendiente: 'bg-st-new-bg text-st-new', nuevo: 'bg-st-new-bg text-st-new', preparando: 'bg-st-progress-bg text-st-progress', aceptada: 'bg-st-done-bg text-st-done', entregado: 'bg-st-done-bg text-st-done', cancelada: 'bg-st-cancel-bg text-st-cancel', cancelado: 'bg-st-cancel-bg text-st-cancel' }
   return <span className={`inline-block rounded-full px-3 py-1 text-[11px] font-semibold ${t[tone] || 'bg-blush'}`}>{children}</span>
 }
 
@@ -103,7 +103,7 @@ export function Badge({ tone, children }) {
 const escapeStack = []
 export function useEscape(onClose) {
   const ref = useRef(onClose)
-  ref.current = onClose
+  useEffect(() => { ref.current = onClose })
   useEffect(() => {
     const entry = ref
     escapeStack.push(entry)
@@ -118,14 +118,45 @@ export function useEscape(onClose) {
   }, [])
 }
 
+/*
+ * Foco dentro de una ventana: al abrir entra a la ventana (o al control
+ * con autoFocus), Tab y Shift+Tab no salen de ella, y al cerrar vuelve
+ * al elemento que la abrió.
+ */
+const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+export function useFocusTrap(ref) {
+  useEffect(() => {
+    const box = ref.current
+    if (!box) return
+    const opener = document.activeElement
+    if (!box.contains(document.activeElement)) box.focus({ preventScroll: true })
+    const onKey = (e) => {
+      if (e.key !== 'Tab') return
+      const items = [...box.querySelectorAll(FOCUSABLE)].filter((el) => el.offsetParent !== null)
+      if (!items.length) { e.preventDefault(); return }
+      const first = items[0]
+      const last = items[items.length - 1]
+      if (e.shiftKey && (document.activeElement === first || document.activeElement === box)) { e.preventDefault(); last.focus() }
+      else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus() }
+    }
+    box.addEventListener('keydown', onKey)
+    return () => {
+      box.removeEventListener('keydown', onKey)
+      if (opener && opener.isConnected && typeof opener.focus === 'function') opener.focus({ preventScroll: true })
+    }
+  }, [ref])
+}
+
 export function Modal({ title, children, onClose }) {
+  const ref = useRef(null)
+  useFocusTrap(ref)
   useEscape(onClose)
   return (
     <div className="fixed inset-0 z-50 grid place-items-center bg-black/50 p-4" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose() }}>
-      <div className="card max-h-[90vh] w-full max-w-lg overflow-auto p-6 md:p-7" role="dialog" aria-modal="true" aria-label={title}>
+      <div ref={ref} tabIndex={-1} className="card max-h-[90vh] w-full max-w-lg overflow-auto p-6 outline-none md:p-7" role="dialog" aria-modal="true" aria-label={title}>
         <div className="mb-4 flex items-start justify-between gap-4">
           <h2 className="font-serif text-2xl text-ruby">{title}</h2>
-          <button type="button" onClick={onClose} aria-label="Cerrar" className="rounded p-1 text-muted hover:bg-blush"><FiX /></button>
+          <button type="button" onClick={onClose} aria-label="Cerrar" className="-m-2 grid h-11 w-11 shrink-0 place-items-center rounded-full text-muted transition hover:bg-blush hover:text-ruby"><FiX /></button>
         </div>
         {children}
       </div>
@@ -136,13 +167,17 @@ export function Modal({ title, children, onClose }) {
 /* Panel lateral (se usa para el detalle de un pedido). */
 export function Drawer({ title, subtitle, children, footer, onClose, center = false }) {
   useEscape(onClose)
+  const ref = useRef(null)
+  useFocusTrap(ref)
   return (
     <div
       className={`fixed inset-0 z-50 flex bg-black/40 ${center ? 'items-center justify-center p-4' : 'justify-end'}`}
       onMouseDown={(e) => { if (e.target === e.currentTarget) onClose() }}
     >
       <aside
-        className={`flex w-full flex-col bg-white shadow-2xl ${center ? 'max-h-[90vh] max-w-2xl rounded-xl' : 'h-full max-w-md'}`}
+        ref={ref}
+        tabIndex={-1}
+        className={`flex w-full flex-col bg-white shadow-2xl outline-none ${center ? 'max-h-[90vh] max-w-2xl rounded-xl' : 'h-full max-w-md'}`}
         role="dialog"
         aria-modal="true"
         aria-label={title}
@@ -152,7 +187,7 @@ export function Drawer({ title, subtitle, children, footer, onClose, center = fa
             <h2 className="font-serif text-2xl text-ruby">{title}</h2>
             {subtitle && <p className="mt-1 text-xs text-muted">{subtitle}</p>}
           </div>
-          <button type="button" onClick={onClose} aria-label="Cerrar" className="rounded p-1 text-muted hover:bg-blush"><FiX size={20} /></button>
+          <button type="button" onClick={onClose} aria-label="Cerrar" className="-m-2 grid h-11 w-11 shrink-0 place-items-center rounded-full text-muted transition hover:bg-blush hover:text-ruby"><FiX size={20} /></button>
         </div>
         <div className="flex-1 overflow-y-auto px-6 py-5">{children}</div>
         {footer && <div className="border-t border-line px-6 py-4">{footer}</div>}
@@ -185,8 +220,8 @@ export function useConfirm() {
 }
 
 export function Toast({ kind = 'ok', children }) {
-  const tones = { ok: 'bg-sage text-green-900', error: 'bg-rose-100 text-rose-900' }
-  return <div role="status" className={`rounded-md px-4 py-3 text-xs font-semibold ${tones[kind] || tones.ok}`}>{children}</div>
+  const tones = { ok: 'bg-st-done-bg text-st-done', error: 'bg-st-cancel-bg text-st-cancel' }
+  return <div role={kind === 'error' ? 'alert' : 'status'} className={`rounded-md px-4 py-3 text-sm font-semibold ${tones[kind] || tones.ok}`}>{children}</div>
 }
 
 export function Spinner() {

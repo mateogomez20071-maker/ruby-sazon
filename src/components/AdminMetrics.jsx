@@ -128,7 +128,7 @@ function WeeksChart({ weeks, today }) {
               aria-label={`Semana ${w.n}, ${w.label}: ${money(w.s.total)}`}
             >
               {w.s.total > 0 && (
-                <span className="mb-1 whitespace-nowrap text-[10px] font-semibold text-ink">{shortMoney(w.s.total)}</span>
+                <span className="mb-1 whitespace-nowrap text-[11px] font-semibold text-ink">{shortMoney(w.s.total)}</span>
               )}
               <div className={`flex w-full max-w-[56px] flex-col justify-end gap-[2px] transition ${hover !== null && hover !== i ? 'opacity-40' : ''}`}>
                 {hE > 0 && <div className="w-full rounded-t-[4px]" style={{ height: Math.max(hE, 3), background: C_EVENTOS }} />}
@@ -154,7 +154,7 @@ function WeeksChart({ weeks, today }) {
           return (
             <div key={w.n} className={`flex-1 rounded-md py-1 text-center ${isNow ? 'bg-blush' : ''}`}>
               <p className={`text-[11px] font-semibold ${isNow ? 'text-ruby' : 'text-ink'}`}>{isNow ? 'Esta sem.' : `Sem ${w.n}`}</p>
-              <p className="text-[10px] text-muted">{w.label}</p>
+              <p className="text-[11px] text-muted">{w.label}</p>
             </div>
           )
         })}
@@ -270,7 +270,7 @@ export default function AdminMetrics({ reservas, pedidos, events }) {
       <div className="mt-6 hidden overflow-x-auto sm:block">
         <table className="w-full min-w-[520px] text-xs">
           <thead>
-            <tr className="border-b border-line text-left text-[10px] uppercase tracking-wider text-ruby">
+            <tr className="border-b border-line text-left text-[11px] uppercase tracking-wider text-ruby">
               <th className="py-2 pr-3 font-semibold">Semana</th>
               <th className="py-2 pr-3 text-right font-semibold">Pedidos</th>
               <th className="py-2 pr-3 text-right font-semibold">Eventos</th>

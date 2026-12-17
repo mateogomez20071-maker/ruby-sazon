@@ -12,11 +12,38 @@
   --color-ink: #2b2023;
   --color-muted: #6f6468;
   --color-line: #e8e0d6;
+  /* Borde de campos: 3,3:1 sobre crema (WCAG 1.4.11). */
+  --color-line-strong: #948679;
+
+  /* Estados de pedidos y reservas (texto ≥ 6:1 sobre su fondo). */
+  --color-st-new: #8a4b0c;
+  --color-st-new-bg: #fdf3e1;
+  --color-st-new-line: #e9b770;
+  --color-st-new-dot: #d98a1c;
+  --color-st-progress: #3f3f8f;
+  --color-st-progress-bg: #eeeefa;
+  --color-st-progress-line: #a9aadf;
+  --color-st-progress-dot: #5b5bc4;
+  --color-st-done: #2f5a32;
+  --color-st-done-bg: #e8f0e3;
+  --color-st-done-line: #9cc39a;
+  --color-st-done-dot: #3f8a46;
+  --color-st-cancel: #8f2433;
+  --color-st-cancel-bg: #fbe9ea;
+  --color-st-cancel-line: #e3a1a9;
+  --color-st-cancel-dot: #c23b4c;
 }
 
 @layer base {
   html { scroll-behavior: smooth; }
   body { @apply bg-cream font-sans text-ink antialiased; }
+  ::selection { background: var(--color-blush); color: var(--color-ruby-dark); }
+  :focus-visible { outline: 2px solid var(--color-ruby); outline-offset: 2px; }
+  /* Quien pide menos movimiento no recibe desplazamientos ni transiciones largas. */
+  @media (prefers-reduced-motion: reduce) {
+    html { scroll-behavior: auto; }
+    *, *::before, *::after { transition-duration: 1ms !important; animation-duration: 1ms !important; animation-iteration-count: 1 !important; }
+  }
   button, input, textarea, select { font: inherit; }
 }
 
@@ -25,8 +52,8 @@
   .btn-primary { @apply bg-ruby text-white hover:bg-ruby-dark; }
   .btn-outline { @apply border border-ruby bg-transparent text-ruby hover:bg-ruby hover:text-white; }
   .btn-danger { @apply border border-rose-300 text-red-700 hover:bg-rose-50; }
-  .eyebrow { @apply text-[10px] font-semibold uppercase tracking-[.18em] text-ruby; }
-  .input { @apply w-full rounded-md border border-line bg-cream px-3.5 py-2.5 text-sm placeholder:text-muted/70 focus:border-ruby focus:outline-none focus:ring-2 focus:ring-ruby/20; }
+  .eyebrow { @apply text-[11px] font-semibold uppercase tracking-[.14em] text-ruby; }
+  .input { @apply w-full rounded-md border border-line-strong bg-white px-3.5 py-2.5 text-sm placeholder:text-muted focus:border-ruby focus:outline-none focus:ring-2 focus:ring-ruby/20 aria-[invalid=true]:border-red-700; }
   .card { @apply rounded-lg border border-line bg-white; }
   .h1 { @apply font-serif text-4xl leading-[1.1] text-ruby md:text-6xl; }
   .h2 { @apply font-serif text-3xl text-ruby md:text-4xl; }

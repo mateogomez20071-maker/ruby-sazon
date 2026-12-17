@@ -4,14 +4,15 @@
  */
 import { useEffect, useState } from 'react'
 
+/* Tonos por estado, desde los tokens de index.css (clases escritas completas para Tailwind). */
 export const TONES = {
-  nuevo: { pill: 'border-amber-300 bg-amber-50 text-amber-800 hover:bg-amber-100', dot: 'bg-amber-500' },
-  pendiente: { pill: 'border-amber-300 bg-amber-50 text-amber-800 hover:bg-amber-100', dot: 'bg-amber-500' },
-  preparando: { pill: 'border-indigo-300 bg-indigo-50 text-indigo-800 hover:bg-indigo-100', dot: 'bg-indigo-500' },
-  entregado: { pill: 'border-emerald-300 bg-emerald-50 text-emerald-800 hover:bg-emerald-100', dot: 'bg-emerald-500' },
-  aceptada: { pill: 'border-emerald-300 bg-emerald-50 text-emerald-800 hover:bg-emerald-100', dot: 'bg-emerald-500' },
-  cancelado: { pill: 'border-rose-300 bg-rose-50 text-rose-800 hover:bg-rose-100', dot: 'bg-rose-500' },
-  cancelada: { pill: 'border-rose-300 bg-rose-50 text-rose-800 hover:bg-rose-100', dot: 'bg-rose-500' }
+  nuevo: { pill: 'border-st-new-line bg-st-new-bg text-st-new hover:brightness-[.97]', dot: 'bg-st-new-dot' },
+  pendiente: { pill: 'border-st-new-line bg-st-new-bg text-st-new hover:brightness-[.97]', dot: 'bg-st-new-dot' },
+  preparando: { pill: 'border-st-progress-line bg-st-progress-bg text-st-progress hover:brightness-[.97]', dot: 'bg-st-progress-dot' },
+  entregado: { pill: 'border-st-done-line bg-st-done-bg text-st-done hover:brightness-[.97]', dot: 'bg-st-done-dot' },
+  aceptada: { pill: 'border-st-done-line bg-st-done-bg text-st-done hover:brightness-[.97]', dot: 'bg-st-done-dot' },
+  cancelado: { pill: 'border-st-cancel-line bg-st-cancel-bg text-st-cancel hover:brightness-[.97]', dot: 'bg-st-cancel-dot' },
+  cancelada: { pill: 'border-st-cancel-line bg-st-cancel-bg text-st-cancel hover:brightness-[.97]', dot: 'bg-st-cancel-dot' }
 }
 
 /* Pastilla que avanza al siguiente estado con un clic. */
@@ -100,7 +101,7 @@ export function InfoList({ rows }) {
 }
 
 export const SectionLabel = ({ children, className = '' }) => (
-  <p className={`eyebrow !text-[9px] ${className}`}>{children}</p>
+  <p className={`eyebrow ${className}`}>{children}</p>
 )
 
 /* Fila de tabla clicable que abre el detalle (también con Enter). */
@@ -118,6 +119,22 @@ export function RowButton({ onOpen, label, muted, children }) {
   )
 }
 
+/*
+ * Tarjeta para el celular (las tablas se desplazaban de lado y escondían
+ * la columna de estado). El área principal abre el detalle; el lado
+ * derecho (estado o monto) es independiente, así no hay botones anidados.
+ */
+export function MobileCard({ onOpen, label, muted, children, side }) {
+  return (
+    <li className={`card flex items-stretch overflow-hidden ${muted ? 'opacity-80' : ''}`}>
+      <button type="button" onClick={onOpen} aria-label={label} className="min-w-0 flex-1 p-4 text-left transition active:bg-cream">
+        {children}
+      </button>
+      {side && <div className="flex shrink-0 flex-col items-end justify-center gap-1 border-l border-line px-3 py-3">{side}</div>}
+    </li>
+  )
+}
+
 const ALIGN = { left: 'text-left', right: 'text-right', center: 'text-center' }
 
 export function HeadRow({ columns }) {
@@ -125,7 +142,7 @@ export function HeadRow({ columns }) {
     <thead className="bg-sage">
       <tr>
         {columns.map(([h, align = 'left']) => (
-          <th key={h} className={`px-4 py-3 text-[10px] font-semibold uppercase tracking-wider text-ruby ${ALIGN[align]}`}>{h}</th>
+          <th key={h} className={`px-4 py-3 text-[11px] font-semibold uppercase tracking-wider text-ruby ${ALIGN[align]}`}>{h}</th>
         ))}
       </tr>
     </thead>

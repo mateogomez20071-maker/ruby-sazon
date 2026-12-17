@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import { FiCalendar, FiClock, FiMail, FiMapPin, FiPhone, FiTag, FiTrash2, FiUser, FiUsers, FiFileText } from 'react-icons/fi'
 import { FaWhatsapp } from 'react-icons/fa'
 import { Drawer, Toast, useConfirm } from './ui'
-import { FilterChips, HeadRow, InfoList, RowButton, SectionLabel, StatusPicker, StatusPill, useMinuteTick } from './adminShared'
+import { FilterChips, HeadRow, InfoList, MobileCard, RowButton, SectionLabel, StatusPicker, StatusPill, useMinuteTick } from './adminShared'
 import { RES_ST, RES_NEXT, RES_HINTS, fmtDate, normBookingStatus, relativeDay, timeAgo, todayLocal, waLinkTo } from '../lib/data'
 
 const FILTERS = [
@@ -70,7 +70,37 @@ export default function AdminBookings({ reservas, events = [], setEstado, remove
       options={FILTERS.map(([k, label]) => [k, label, counts[k]])}
     />
 
-    <div className="card overflow-x-auto">
+    {/* Celular: tarjetas con el estado siempre visible */}
+    <ul className="space-y-3 md:hidden">
+      {visible.map((r) => {
+        const done = r.st === 'cancelada' || (r.date && r.date < todayLocal())
+        return (
+          <MobileCard
+            key={r.id}
+            onOpen={() => setSelectedId(r.id)}
+            label={`Ver reserva de ${r.clientName}`}
+            muted={done}
+            side={<>
+              <StatusPill
+                status={r.st}
+                labels={RES_ST}
+                hint={RES_HINTS[r.st]}
+                showArrow={r.st !== 'cancelada'}
+                next={{ label: RES_ST[RES_NEXT[r.st]], onClick: () => setEstado(r.id, RES_NEXT[r.st]) }}
+              />
+              <span className="text-[11px] text-muted">{RES_HINTS[r.st]}</span>
+            </>}
+          >
+            <span className="block font-semibold leading-snug text-ink">{r.clientName}</span>
+            <span className={`mt-1 block text-sm font-semibold ${r.date === todayLocal() && !done ? 'text-ruby' : 'text-ink/80'}`}>{[relativeDay(r.date) || 'Sin fecha', r.time].filter(Boolean).join(' · ')}</span>
+            <span className="mt-1 block truncate text-[11px] text-muted">{[r.service || 'Evento', peopleText(r.people), r.place].filter(Boolean).join(' · ')}</span>
+          </MobileCard>
+        )
+      })}
+      {!visible.length && <li className="card p-6 text-center text-sm text-muted">{reservas.length ? 'No hay reservas para este filtro.' : 'Aún no hay reservas.'}</li>}
+    </ul>
+
+    <div className="card hidden overflow-x-auto md:block">
       <table className="w-full text-sm">
         <HeadRow columns={[['Fecha del evento'], ['Cliente'], ['Servicio'], ['Recibida', 'right'], ['Estado', 'center']]} />
         <tbody>
@@ -99,7 +129,7 @@ export default function AdminBookings({ reservas, events = [], setEstado, remove
                     showArrow={r.st !== 'cancelada'}
                     next={{ label: RES_ST[RES_NEXT[r.st]], onClick: () => setEstado(r.id, RES_NEXT[r.st]) }}
                   />
-                  <span className="mt-1 block text-[10px] text-muted">{RES_HINTS[r.st]}</span>
+                  <span className="mt-1 block text-[11px] text-muted">{RES_HINTS[r.st]}</span>
                 </td>
               </RowButton>
             )

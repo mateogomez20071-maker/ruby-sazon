@@ -90,6 +90,17 @@ src/
 
 En el celular la navegación pública va arriba, debajo del logo, como pestañas (Inicio, Menú, Reservas, WhatsApp), junto al botón «Pedir ahora». No se usa una barra inferior porque los avisos del navegador o de Netlify en la parte de abajo de la pantalla la tapaban. El acceso al panel está en el pie de página («Acceso administrador»).
 
+## Revisión de UX (diciembre 2026)
+
+Hecha con las heurísticas de Nielsen, Impeccable y audit-suite; el informe completo está en `reviews/audit-plan-full.md`. Cambios principales:
+
+- Panel en celular: Pedidos, Reservas y Eventos se muestran como tarjetas con el estado siempre visible.
+- Si Firebase no guarda un pedido o una reserva, el mensaje sale igual por WhatsApp (la venta no se pierde).
+- Ventanas con foco correcto (entra, se mantiene dentro y vuelve al cerrar) y «Deshacer» de 5 s al cambiar un estado.
+- El menú muestra un solo estado: cargando, error con «Reintentar» / WhatsApp, o el menú.
+- Datos del cliente recordados en su teléfono (`localStorage`, clave `rs-cliente`), con opción «Borrar mis datos».
+- Íconos propios por categoría (`src/components/CategoryIcon.jsx`), tokens de estado en `index.css`, texto mínimo de 11–12 px y bordes de campos con contraste 3:1.
+
 ## Validación de formularios
 
 Los campos se limpian mientras se escribe (`src/lib/data.js`: `onlyDigits`, `onlyName`, `onlyDecimal`, `formatThousands`): teléfonos y cantidades solo aceptan números, los nombres solo letras, la duración de un evento solo horas (0,5 a 48) y los montos se muestran con puntos de miles. Cada campo de texto tiene un largo máximo acorde a `firestore.rules`.

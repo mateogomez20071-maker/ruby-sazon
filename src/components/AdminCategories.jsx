@@ -5,7 +5,7 @@ import { DEFAULT_CATEGORY_META, getCategoryList, makeId, normalizeCategories, sl
 import { formatThousands, money, onlyDigits } from '../lib/data'
 
 const blankOption = () => ({ name: '', description: '', price: '', available: true })
-const EMOJIS = ['🍚', '🥗', '🍗', '🍲', '🥘', '🍰', '🥤', '🍞', '🌮', '🍕', '🍽️']
+import CategoryIcon, { CATEGORY_ICONS } from './CategoryIcon'
 
 export default function AdminCategories({ categories, categoryMeta, onChange, onMetaChange, onDirty, onNotice }) {
   const [active, setActive] = useState(null)
@@ -77,7 +77,7 @@ export default function AdminCategories({ categories, categoryMeta, onChange, on
     if (!label) return onNotice('Escribe el nombre de la categoría.', 'error')
     const key = slugify(label)
     if (cats[key] !== undefined) return onNotice('Esa categoría ya existe.', 'error')
-    onMetaChange([...(Array.isArray(categoryMeta) ? categoryMeta : []), { key, label, emoji: newCategory.emoji, singular: label.replace(/s$/, '') }])
+    onMetaChange([...(Array.isArray(categoryMeta) ? categoryMeta : []), { key, label, ...(newCategory.icon ? { icon: newCategory.icon } : {}), singular: label.replace(/s$/, '') }])
     commit({ ...cats, [key]: [] })
     setActive(key)
     setNewCategory(null)
@@ -88,12 +88,11 @@ export default function AdminCategories({ categories, categoryMeta, onChange, on
     <section className="card mt-6 p-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <p className="eyebrow !text-[9px]">Personalización</p>
-          <h2 className="mt-1 font-serif text-2xl text-ruby">Opciones del menú</h2>
+          <h2 className="font-serif text-2xl text-ruby">Opciones del menú</h2>
           <p className="mt-1 text-[11px] text-muted">El cliente podrá elegir varias opciones por categoría.</p>
         </div>
         <div className="flex flex-wrap gap-2">
-          <button type="button" className="btn btn-outline !py-2 !text-xs" onClick={() => setNewCategory({ label: '', emoji: '🍽️' })}><FiPlus /> Agregar categoría</button>
+          <button type="button" className="btn btn-outline !py-2 !text-xs" onClick={() => setNewCategory({ label: '', icon: '' })}><FiPlus /> Agregar categoría</button>
           <button type="button" className="btn btn-outline !py-2 !text-xs" onClick={() => setEditing(blankOption())} disabled={!currentKey}><FiPlus /> Agregar opción</button>
         </div>
       </div>
@@ -107,9 +106,9 @@ export default function AdminCategories({ categories, categoryMeta, onChange, on
             <button
               type="button"
               onClick={() => setActive(c.key)}
-              className="px-3 py-2 text-xs font-semibold"
+              className="inline-flex min-h-10 items-center gap-1.5 px-3 py-2 text-xs font-semibold"
             >
-              {c.emoji} {c.label} <span className="ml-1 opacity-70">{(cats[c.key] || []).length}</span>
+              <CategoryIcon meta={c} size={15} /> {c.label} <span className="ml-1 opacity-70">{(cats[c.key] || []).length}</span>
             </button>
             <button
               type="button"
@@ -135,7 +134,7 @@ export default function AdminCategories({ categories, categoryMeta, onChange, on
                 {o.description && <p className="text-[11px] text-muted">{o.description}</p>}
                 {Number(o.price) > 0 && <p className="text-[11px] font-semibold text-ruby">{money(o.price)}</p>}
               </div>
-              <span className={`rounded-full px-2 py-1 text-[10px] font-semibold ${o.available === false ? 'bg-rose-100 text-red-700' : 'bg-sage text-green-900'}`}>
+              <span className={`rounded-full px-2 py-1 text-[11px] font-semibold ${o.available === false ? 'bg-rose-100 text-red-700' : 'bg-sage text-green-900'}`}>
                 {o.available === false ? 'No disponible' : 'Disponible'}
               </span>
               <div className="flex gap-1">
@@ -151,7 +150,7 @@ export default function AdminCategories({ categories, categoryMeta, onChange, on
       {editing && (
         <Modal title={editing.index !== undefined ? 'Editar opción' : 'Agregar opción'} onClose={() => setEditing(null)}>
           <div className="space-y-4">
-            <p className="eyebrow !text-[9px]">{meta?.emoji} {meta?.label}</p>
+            <p className="inline-flex items-center gap-1.5 text-sm font-semibold text-ruby"><CategoryIcon meta={meta} size={16} /> {meta?.label}</p>
             <label className="block text-xs font-semibold">Nombre<input className="input mt-1 font-normal" maxLength={80} value={editing.name} onChange={(e) => setEditing({ ...editing, name: e.target.value.slice(0, 80) })} placeholder="Ej. Arroz especial" /></label>
             <label className="block text-xs font-semibold">Descripción (opcional)<textarea rows="2" className="input mt-1 font-normal" maxLength={200} value={editing.description} onChange={(e) => setEditing({ ...editing, description: e.target.value.slice(0, 200) })} /></label>
             <label className="block text-xs font-semibold">Precio (opcional)<span className="relative mt-1 block"><span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-sm font-normal text-muted">$</span><input type="text" inputMode="numeric" className="input !pl-7 font-normal" value={formatThousands(editing.price)} onChange={(e) => setEditing({ ...editing, price: onlyDigits(e.target.value, 7).replace(/^0+(?=\d)/, '') })} placeholder="0" /></span></label>
@@ -171,11 +170,16 @@ export default function AdminCategories({ categories, categoryMeta, onChange, on
               <input className="input mt-1 font-normal" maxLength={40} value={newCategory.label} onChange={(e) => setNewCategory({ ...newCategory, label: e.target.value.slice(0, 40) })} placeholder="Ej. Postres" autoFocus />
             </label>
             <div>
-              <p className="mb-2 text-xs font-semibold">Icono</p>
-              <div className="flex flex-wrap gap-2">
-                {EMOJIS.map((emoji) => (
-                  <button key={emoji} type="button" onClick={() => setNewCategory({ ...newCategory, emoji })} className={`grid h-9 w-9 place-items-center rounded border ${newCategory.emoji === emoji ? 'border-ruby bg-blush' : 'border-line'}`}>{emoji}</button>
-                ))}
+              <p className="mb-2 text-xs font-semibold">Ícono <span className="font-normal text-muted">(si no eliges, se toma del nombre)</span></p>
+              <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Ícono de la categoría">
+                {Object.entries(CATEGORY_ICONS).map(([key, { label }]) => {
+                  const on = newCategory.icon === key
+                  return (
+                    <button key={key} type="button" role="radio" aria-checked={on} aria-label={label} title={label} onClick={() => setNewCategory({ ...newCategory, icon: on ? '' : key })} className={`grid h-11 w-11 place-items-center rounded-lg border text-ruby transition ${on ? 'border-ruby bg-blush' : 'border-line hover:border-ruby/40'}`}>
+                      <CategoryIcon meta={{ icon: key }} size={20} />
+                    </button>
+                  )
+                })}
               </div>
             </div>
             <div className="flex justify-end gap-2">

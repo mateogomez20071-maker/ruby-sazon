@@ -182,7 +182,7 @@ export default function AdminInventory({ items, setItems, events, ownerId, notif
         <thead className="bg-sage">
           <tr>
             {cols.map((c, n) => (
-              <th key={n} className={`${cellBorder} px-3 py-2.5 text-left text-[10px] font-semibold uppercase tracking-wider text-ruby ${c === '#' ? 'w-12 text-center' : ''} ${c === 'ID' ? 'w-32' : ''} ${c === 'Cantidad' || c === 'En eventos próximos' ? 'w-40 !text-right' : ''} ${c === '' ? 'w-12' : ''}`}>{c}</th>
+              <th key={n} className={`${cellBorder} px-3 py-2.5 text-left text-[11px] font-semibold uppercase tracking-wider text-ruby ${c === '#' ? 'w-12 text-center' : ''} ${c === 'ID' ? 'w-32' : ''} ${c === 'Cantidad' || c === 'En eventos próximos' ? 'w-40 !text-right' : ''} ${c === '' ? 'w-12' : ''}`}>{c}</th>
             ))}
           </tr>
         </thead>

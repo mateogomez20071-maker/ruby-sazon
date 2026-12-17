@@ -1,6 +1,6 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { FiImage, FiX } from 'react-icons/fi'
-import { useEscape } from './ui'
+import { useEscape, useFocusTrap } from './ui'
 import { cdnImage } from '../lib/data'
 
 const urlOf = (image) => {
@@ -46,9 +46,13 @@ export default function PublicGallery({ images }) {
 
 function Lightbox({ image, onClose }) {
   useEscape(onClose)
+  const ref = useRef(null)
+  useFocusTrap(ref)
   return (
     <div
-      className="fixed inset-0 z-50 grid place-items-center bg-black/85 p-4"
+      ref={ref}
+      tabIndex={-1}
+      className="fixed inset-0 z-50 grid place-items-center bg-black/85 p-4 outline-none"
       onMouseDown={(e) => { if (e.target === e.currentTarget) onClose() }}
       role="dialog"
       aria-modal="true"

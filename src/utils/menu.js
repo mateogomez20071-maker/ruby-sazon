@@ -125,7 +125,7 @@ export function getCategoryList(meta, categories, items) {
     const label = found?.label || base?.label || humanize(key)
     const emoji = found?.emoji || base?.emoji || '🍽️'
     const singular = found?.singular || base?.singular || label.replace(/s$/, '')
-    return { key, label, emoji, singular, placeholder: `Buscar ${label.toLowerCase()}...` }
+    return { key, label, emoji, ...(found?.icon ? { icon: found.icon } : {}), singular, placeholder: `Buscar ${label.toLowerCase()}...` }
   })
 }
 

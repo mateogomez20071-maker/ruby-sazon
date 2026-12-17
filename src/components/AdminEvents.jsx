@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { FiCheck, FiCoffee, FiLayout, FiMinus, FiPlus, FiSearch, FiTrash2 } from 'react-icons/fi'
 import { Drawer, useConfirm } from './ui'
-import { FilterChips, HeadRow, RowButton, SectionLabel } from './adminShared'
+import { FilterChips, HeadRow, MobileCard, RowButton, SectionLabel } from './adminShared'
 import { fmtDate, formatThousands, money, onlyDecimal, onlyDigits, onlyName, relativeDay, todayLocal } from '../lib/data'
 import { EVENTS, createOwned, deleteOwned, saveErrorMessage, updateOwned } from '../services/ownerData'
 
@@ -157,7 +157,29 @@ export default function AdminEvents({ events, setEvents, inventory, ownerId, use
 
     <FilterChips label="Filtrar eventos" value={filter} onChange={setFilter} options={FILTERS.map(([k, l]) => [k, l, counts[k]])} />
 
-    <div className="card overflow-x-auto">
+    {/* Celular: tarjetas */}
+    <ul className="space-y-3 md:hidden">
+      {visible.map((e) => {
+        const past = e.date < todayLocal()
+        const services = [e.services?.mobiliario && 'Mobiliario', e.services?.cocina && 'Cocina'].filter(Boolean).join(' + ')
+        return (
+          <MobileCard
+            key={e.id}
+            onOpen={() => setEditing(e.id)}
+            label={`Ver evento ${e.title}`}
+            muted={past}
+            side={<span className="text-sm font-semibold tabular-nums text-ink">{eventIncome(e) ? money(eventIncome(e)) : '—'}</span>}
+          >
+            <span className={`block text-sm font-semibold ${e.date === todayLocal() ? 'text-ruby' : 'text-ink'}`}>{relativeDay(e.date)}{e.duration ? ` · ${e.duration}` : ''}</span>
+            <span className="mt-1 block truncate font-semibold text-ink">{e.title}</span>
+            <span className="mt-1 block truncate text-[11px] text-muted">{[e.responsible, services || 'Sin servicios', e.bookingId && 'Desde reserva'].filter(Boolean).join(' · ')}</span>
+          </MobileCard>
+        )
+      })}
+      {!visible.length && <li className="card p-6 text-center text-sm text-muted">{events.length ? 'No hay eventos para este filtro.' : 'Aún no hay eventos. Crea el primero con «Nuevo evento».'}</li>}
+    </ul>
+
+    <div className="card hidden overflow-x-auto md:block">
       <table className="w-full text-sm">
         <HeadRow columns={[['Fecha'], ['Evento'], ['Responsable'], ['Servicios'], ['Ingresos', 'right']]} />
         <tbody>
@@ -172,7 +194,7 @@ export default function AdminEvents({ events, setEvents, inventory, ownerId, use
                 <td className="max-w-[320px] px-4 py-4">
                   <span className={`block truncate font-semibold ${past ? '' : 'text-ink'}`}>
                     {e.title}
-                    {e.bookingId && <span className="ml-2 rounded-full bg-amber-50 px-2 py-0.5 align-middle text-[10px] font-semibold text-amber-800">Desde reserva</span>}
+                    {e.bookingId && <span className="ml-2 rounded-full bg-amber-50 px-2 py-0.5 align-middle text-[11px] font-semibold text-amber-800">Desde reserva</span>}
                   </span>
                   <span className="block truncate text-[11px] text-muted">{e.description}</span>
                 </td>
@@ -312,7 +334,7 @@ function EventForm({ initial, isNew, events, currentId, furniture, onSave, onDel
           <SectionLabel>Datos del evento</SectionLabel>
           <div>
             <label htmlFor="ev-title" className="mb-1.5 block text-xs font-semibold">Título del evento *</label>
-            <input id="ev-title" className="input" maxLength={150} value={form.title} onChange={(e) => set({ title: e.target.value.slice(0, 150) })} placeholder="Ej. Matrimonio Gómez – Salón Las Palmas" />
+            <input id="ev-title" autoFocus={isNew} className="input" maxLength={150} value={form.title} onChange={(e) => set({ title: e.target.value.slice(0, 150) })} placeholder="Ej. Matrimonio Gómez – Salón Las Palmas" />
             {err('title')}
           </div>
           <div className="grid gap-3 sm:grid-cols-2">
@@ -451,7 +473,7 @@ function EventForm({ initial, isNew, events, currentId, furniture, onSave, onDel
           <div>
             <label htmlFor="ev-desc" className="mb-1.5 block text-xs font-semibold">Descripción</label>
             <textarea id="ev-desc" rows={3} className="input" maxLength={3000} value={form.description} onChange={(e) => set({ description: e.target.value.slice(0, 3000) })} placeholder="Cliente, lugar, número de invitados, detalles importantes…" />
-            <span className="mt-1 block text-right text-[10px] text-muted">{form.description.length}/3000</span>
+            <span className="mt-1 block text-right text-[11px] text-muted">{form.description.length}/3000</span>
           </div>
           <div>
             <label htmlFor="ev-income" className="mb-1.5 block text-xs font-semibold">Ingresos totales del evento</label>

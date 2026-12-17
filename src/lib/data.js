@@ -145,6 +145,26 @@ export const formatThousands = (digits) =>
  * Firebase suele bloquearse; en ese caso se navega directamente.
  */
 export function openWhatsApp(url) {
-  const win = window.open(url, '_blank', 'noopener,noreferrer')
-  if (!win) window.location.href = url
+  /* Sin 'noopener' en las opciones: con él window.open siempre devuelve null
+     y se abriría WhatsApp dos veces. Se corta el vínculo a mano. */
+  const win = window.open(url, '_blank')
+  if (win) win.opener = null
+  else window.location.href = url
+}
+
+
+/*
+ * Datos del cliente recordados en su propio teléfono (no se envían a
+ * ningún lado). Así no los escribe en cada pedido o reserva.
+ * localStorage puede fallar (modo privado), por eso el try/catch.
+ */
+const CUSTOMER_KEY = 'rs-cliente'
+export function loadCustomer() {
+  try { return JSON.parse(localStorage.getItem(CUSTOMER_KEY) || 'null') || null } catch { return null }
+}
+export function saveCustomer(data) {
+  try { localStorage.setItem(CUSTOMER_KEY, JSON.stringify({ ...(loadCustomer() || {}), ...data })) } catch { /* sin almacenamiento */ }
+}
+export function forgetCustomer() {
+  try { localStorage.removeItem(CUSTOMER_KEY) } catch { /* sin almacenamiento */ }
 }

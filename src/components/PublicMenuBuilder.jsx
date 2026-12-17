@@ -2,9 +2,10 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { FiCheck, FiChevronDown, FiSearch } from 'react-icons/fi'
 import { FaWhatsapp } from 'react-icons/fa'
 import { filterOptions, getCategoryList, normalizeCategories } from '../utils/menu'
-import { money, normalizePhone, onlyDigits, onlyName, openWhatsApp, OWNER_ID, PAYMENT_METHODS, waLink } from '../lib/data'
+import { forgetCustomer, loadCustomer, money, normalizePhone, onlyDigits, onlyName, openWhatsApp, OWNER_ID, PAYMENT_METHODS, saveCustomer, waLink } from '../lib/data'
 import { createOrder } from '../services/firestore'
 import { Field, Spinner, Toast } from './ui'
+import CategoryIcon from './CategoryIcon'
 
 const empty = () => ({ arroces: [], ensaladas: [], proteinas: [] })
 const emptyQuery = () => ({ arroces: '', ensaladas: '', proteinas: '' })
@@ -13,6 +14,18 @@ const SEARCH_FROM = 7
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`
 
 const blankCustomer = { customerName: '', clientPhone: '', address: '', paymentMethod: 'Efectivo' }
+
+/* Precarga lo que el cliente usó la última vez en este teléfono. */
+function savedCustomer() {
+  const c = loadCustomer()
+  if (!c) return blankCustomer
+  return {
+    customerName: c.name || '',
+    clientPhone: c.countryCode && c.countryCode !== '57' ? '' : (c.phone || ''),
+    address: c.address || '',
+    paymentMethod: PAYMENT_METHODS.includes(c.paymentMethod) ? c.paymentMethod : 'Efectivo'
+  }
+}
 
 export default function PublicMenuBuilder({ menu }) {
   const kitchenOpen = menu?.kitchenOpen !== false
@@ -27,11 +40,13 @@ export default function PublicMenuBuilder({ menu }) {
   const [picks, setPicks] = useState(empty)
   const [queries, setQueries] = useState(emptyQuery)
   const [note, setNote] = useState('')
-  const [customer, setCustomer] = useState(blankCustomer)
+  const [customer, setCustomer] = useState(savedCustomer)
+  const [remembered, setRemembered] = useState(() => !!loadCustomer()?.name)
   const [errors, setErrors] = useState({})
   const [sending, setSending] = useState(false)
   const [formError, setFormError] = useState('')
-  const [sentCode, setSentCode] = useState('')
+  /* { code, offline }: offline = no se pudo guardar, pero se envió por WhatsApp */
+  const [sent, setSent] = useState(null)
   const formRef = useRef(null)
   const [formVisible, setFormVisible] = useState(false)
 
@@ -53,7 +68,7 @@ export default function PublicMenuBuilder({ menu }) {
 
   useEffect(() => {
     setPicks(empty()); setQueries(emptyQuery()); setNote('')
-    setSentCode(''); setCustomer(blankCustomer); setErrors({})
+    setSent(null); setCustomer(savedCustomer()); setErrors({})
   }, [key])
 
   function toggle(categoryKey, option) {
@@ -112,7 +127,10 @@ export default function PublicMenuBuilder({ menu }) {
     if (!kitchenOpen) return
     setSending(true)
     setFormError('')
+    saveCustomer({ name: customer.customerName.trim(), phone: customer.clientPhone, countryCode: '57', address: customer.address.trim(), paymentMethod: customer.paymentMethod })
+    setRemembered(true)
     try {
+      if (!OWNER_ID) throw new Error('Sin configuración del menú')
       const order = await createOrder(OWNER_ID, {
         ...customer,
         customerName: customer.customerName.trim(),
@@ -122,10 +140,13 @@ export default function PublicMenuBuilder({ menu }) {
         total: totalPrice,
         note: note.trim()
       })
-      setSentCode(order.code)
+      setSent({ code: order.code, offline: false })
       openWhatsApp(waLink(message(order.code)))
     } catch (err) {
-      setFormError('No se pudo registrar el pedido. Inténtalo de nuevo.')
+      /* La venta no depende del panel: si no se pudo guardar, el pedido sale igual por WhatsApp. */
+      console.error('No se pudo guardar el pedido:', err)
+      setSent({ code: '', offline: true })
+      openWhatsApp(waLink(message()))
     } finally {
       setSending(false)
     }
@@ -133,7 +154,6 @@ export default function PublicMenuBuilder({ menu }) {
 
   return (
     <section className="mb-14" aria-label="Arma tu menú">
-      <p className="eyebrow">Personaliza tu pedido</p>
       <h2 className="h2 mt-3">Arma tu menú</h2>
       <p className="mt-3 text-sm text-muted">Elige tus opciones de cada categoría y envíanos tu combinación por WhatsApp.</p>
 
@@ -154,7 +174,7 @@ export default function PublicMenuBuilder({ menu }) {
             className="flex w-full items-center justify-between rounded-xl bg-ruby px-4 py-2.5 text-left text-white shadow-lg shadow-ruby/30"
           >
             <span>
-              <span className="block text-[11px] text-white/80">{plural(total, 'plato elegido', 'platos elegidos')}</span>
+              <span className="block text-xs text-white/80">{plural(total, 'plato elegido', 'platos elegidos')}</span>
               <span className="block font-semibold">{money(totalPrice)}</span>
             </span>
             <span className="inline-flex items-center gap-1.5 text-sm font-semibold">Hacer pedido <FiChevronDown /></span>
@@ -172,12 +192,16 @@ export default function PublicMenuBuilder({ menu }) {
           return (
             <article key={c.key} className="card p-5">
               <div className="flex items-center gap-3">
-                <span className="grid h-10 w-10 place-items-center rounded-lg bg-blush text-ruby">
-                  <FiCheck size={18} />
+                <span className="relative grid h-10 w-10 shrink-0 place-items-center rounded-lg bg-blush text-ruby">
+                  <CategoryIcon meta={c} size={20} />
+                  {/* El ✓ solo aparece cuando ya elegiste algo de esta categoría */}
+                  {selected.length > 0 && (
+                    <span className="absolute -right-1.5 -top-1.5 grid h-5 min-w-5 place-items-center rounded-full bg-ruby px-1 text-[11px] font-semibold text-white" aria-label={`${selected.length} elegidas`}>{selected.length}</span>
+                  )}
                 </span>
                 <div>
                   <h3 className="font-serif text-xl text-ruby">{c.label}</h3>
-                  <p className="text-[11px] text-muted">{plural(options.length, 'opción disponible', 'opciones disponibles')}</p>
+                  <p className="text-xs text-muted">{plural(options.length, 'opción disponible', 'opciones disponibles')}</p>
                 </div>
               </div>
 
@@ -217,14 +241,14 @@ export default function PublicMenuBuilder({ menu }) {
                       </span>
                       <span className="min-w-0">
                         <span className="block font-semibold text-ink">{o.name}</span>
-                        {o.description && <span className="mt-0.5 block text-[11px] text-muted">{o.description}</span>}
-                        {Number(o.price) > 0 && <span className="mt-1 block text-[11px] font-semibold text-ruby">{money(o.price)}</span>}
+                        {o.description && <span className="mt-0.5 block text-xs text-muted">{o.description}</span>}
+                        {Number(o.price) > 0 && <span className="mt-1 block text-xs font-semibold text-ruby">{money(o.price)}</span>}
                       </span>
                     </button>
                   )
                 })}
               </div>
-              {queries[c.key] && <p className="mt-3 text-[10px] text-muted">{visible.length} de {options.length}</p>}
+              {queries[c.key] && <p className="mt-3 text-xs text-muted">{visible.length} de {options.length}</p>}
             </article>
           )
         })}
@@ -234,7 +258,6 @@ export default function PublicMenuBuilder({ menu }) {
         <div className="flex items-center gap-3">
           <span className="grid h-10 w-10 place-items-center rounded-lg bg-sage text-ruby"><FiCheck /></span>
           <div>
-            <p className="eyebrow !text-[9px]">Tu selección</p>
             <h3 className="font-serif text-2xl text-ruby">Así queda tu menú</h3>
           </div>
         </div>
@@ -245,7 +268,7 @@ export default function PublicMenuBuilder({ menu }) {
           <div className="mt-5 grid gap-4 md:grid-cols-3">
             {groups.map((g) => (
               <div key={g.key} className="rounded-lg bg-cream p-4">
-                <p className="eyebrow !text-[9px]">{g.label}</p>
+                <p className="eyebrow">{g.label}</p>
                 <ul className="mt-2 space-y-1 text-sm">
                   {g.options.map((o) => <li key={o.id}>• {o.name}{Number(o.price) > 0 ? ` — ${money(o.price)}` : ''}</li>)}
                 </ul>
@@ -256,7 +279,15 @@ export default function PublicMenuBuilder({ menu }) {
 
         {kitchenOpen ? (
         <form ref={formRef} onSubmit={submitOrder} noValidate className="mt-6 border-t border-line pt-5">
-          <p className="eyebrow !text-[9px]">Datos de entrega</p>
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <p className="eyebrow">Datos de entrega</p>
+            {remembered && (
+              <button type="button" onClick={() => { forgetCustomer(); setRemembered(false); setCustomer(blankCustomer) }} className="text-xs font-semibold text-muted underline underline-offset-2 hover:text-ruby">
+                ¿No eres {customer.customerName.split(' ')[0] || 'tú'}? Borrar mis datos
+              </button>
+            )}
+          </div>
+          {remembered && <p className="mt-1 text-xs text-muted">Usamos los datos de tu último pedido en este teléfono. Puedes cambiarlos.</p>}
 
           <div className="mt-4 grid gap-4 sm:grid-cols-2">
             <Field id="pm-name" label="Nombre" req error={errors.customerName}>
@@ -278,13 +309,23 @@ export default function PublicMenuBuilder({ menu }) {
           <label className="mt-4 block">
             <span className="mb-1.5 block text-xs font-semibold">Nota opcional</span>
             <textarea rows="2" className="input" value={note} onChange={(e) => setNote(e.target.value.slice(0, 300))} maxLength={300} placeholder="Ej. Sin cebolla" />
-            <span className="mt-1 block text-right text-[10px] text-muted">{note.length}/300</span>
+            <span className="mt-1 block text-right text-xs text-muted">{note.length}/300</span>
           </label>
 
           {formError && <div className="mt-4"><Toast kind="error">{formError}</Toast></div>}
 
-          {sentCode && (
-            <div className="mt-4"><Toast>Pedido {sentCode} registrado. Se abrió WhatsApp con tu pedido.</Toast></div>
+          {sent && (
+            <div className="mt-4 rounded-md bg-sage px-4 py-3 text-sm text-ink" role="status">
+              <p className="font-semibold">
+                {sent.offline ? 'Te abrimos WhatsApp con tu pedido.' : `Pedido ${sent.code} recibido. Te abrimos WhatsApp con el mensaje listo.`}
+              </p>
+              <p className="mt-1 text-xs text-muted">
+                {sent.offline
+                  ? 'No pudimos guardarlo en nuestro sistema, pero Ruby lo recibe igual por WhatsApp. Solo envía el mensaje.'
+                  : 'Envía el mensaje para que Ruby lo confirme.'}{' '}
+                <a href={waLink(message(sent.code))} target="_blank" rel="noreferrer" className="font-semibold text-ruby underline underline-offset-2">¿No se abrió? Ábrelo aquí</a>
+              </p>
+            </div>
           )}
 
           <div className="mt-5 flex flex-wrap items-center gap-3">
